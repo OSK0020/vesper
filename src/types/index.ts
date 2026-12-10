@@ -4,12 +4,20 @@ export interface Bookmark {
   url: string;
   boardName: string;
   pageName?: string;
-  status?: 'deleted' | 'active';
+  status?: 'deleted' | 'active' | 'trashed';
+  pageOrder?: number;
   boardColumnIndex?: number;
   boardOrder?: number;
   bookmarkOrder?: number;
+  description?: string | null;
   icon?: string;
   category?: string;
+}
+
+export interface ParsedWorkspaceImport {
+  importedBookmarks: Bookmark[];
+  importedBoardsMeta: CustomBoardMeta[];
+  importedPreferences?: { brightnessMode?: string; glassMode?: string };
 }
 
 export interface Board {
@@ -65,11 +73,7 @@ export interface ImportExportModalProps {
   customBoardsMeta: CustomBoardMeta[];
   brightnessMode: string;
   glassMode: string;
-  onImportFullWorkspace: (data: {
-    importedBookmarks: Bookmark[];
-    importedBoardsMeta: CustomBoardMeta[];
-    importedPreferences?: { brightnessMode?: string; glassMode?: string };
-  }) => void;
+  onImportFullWorkspace: (data: ParsedWorkspaceImport | Record<string, unknown>) => void;
   onResetData: () => void;
 }
 

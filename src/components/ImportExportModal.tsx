@@ -4,22 +4,8 @@ import { X, Download, Upload, RefreshCw, HardDrive, ShieldCheck, Check, AlertCir
 import { useEscapeClose } from '../utils/useEscapeClose';
 import { scaleIn, easeVesper } from '../utils/motion';
 
-import { Bookmark, CustomBoardMeta } from '../types';
-
-interface ImportExportModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  bookmarks: Bookmark[];
-  customBoardsMeta: CustomBoardMeta[];
-  brightnessMode: string;
-  glassMode: string;
-  onImportFullWorkspace: (data: {
-    importedBookmarks: Bookmark[];
-    importedBoardsMeta: CustomBoardMeta[];
-    importedPreferences?: { brightnessMode?: string; glassMode?: string };
-  }) => void;
-  onResetData: () => void;
-}
+import { ImportExportModalProps } from '../types';
+import { parseWorkspaceImport } from '../utils/importParser';
 
 export default function ImportExportModal({
   isOpen,
@@ -70,18 +56,26 @@ export default function ImportExportModal({
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const imported = JSON.parse(event.target?.result as string);
+        const raw = JSON.parse(event.target?.result as string);
+        const parsed = parseWorkspaceImport(raw);
         if (onImportFullWorkspace) {
-          onImportFullWorkspace(imported);
-          setSuccessMsg('Backup JSON imported successfully!');
+          onImportFullWorkspace(parsed);
+          setErrorMsg('');
+          setSuccessMsg(
+            `Imported ${parsed.importedBookmarks.length} links across ${parsed.importedBoardsMeta.length} boards!`
+          );
           setTimeout(() => {
             setSuccessMsg('');
             onClose();
           }, 1500);
         }
       } catch (err) {
-        setErrorMsg('Invalid JSON backup file structure.');
-        setTimeout(() => setErrorMsg(''), 3000);
+        const message = err instanceof Error ? err.message : 'Invalid JSON backup file structure.';
+        setSuccessMsg('');
+        setErrorMsg(message);
+        setTimeout(() => setErrorMsg(''), 4000);
+      } finally {
+        if (fileInputRef.current) fileInputRef.current.value = '';
       }
     };
     reader.readAsText(file);

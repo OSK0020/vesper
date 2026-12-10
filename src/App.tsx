@@ -13,7 +13,8 @@ import LumenParticles from './components/LumenParticles';
 import FloatingRail from './components/FloatingRail';
 import Toast from './components/Toast';
 import { SearchX } from 'lucide-react';
-import { Bookmark, Board, CustomBoardMeta, ToastData } from './types';
+import { Bookmark, Board, CustomBoardMeta, ToastData, ParsedWorkspaceImport } from './types';
+import { parseWorkspaceImport } from './utils/importParser';
 
 const LOCAL_STORAGE_KEY = 'vesper_bookmarks_data';
 const LOCAL_STORAGE_BOARDS_KEY = 'vesper_boards_meta';
@@ -186,7 +187,9 @@ export default function App() {
       const bName = (b.boardName || 'GENERAL').toUpperCase();
       if (!boardMap.has(bName)) {
         // Check if there is custom metadata for this board
-        const meta = customBoardsMeta.find((c) => c.name.toUpperCase() === bName);
+        const meta = customBoardsMeta.find(
+          (c) => c.name.toUpperCase() === bName && (!c.pageName || c.pageName.toUpperCase() === currentPage.toUpperCase())
+        );
         boardMap.set(bName, {
           name: bName,
           columnIndex: meta?.columnIndex !== undefined ? meta.columnIndex : (b.boardColumnIndex !== undefined ? b.boardColumnIndex : 0),
@@ -324,26 +327,39 @@ export default function App() {
     showToast(`Page "${newPageName.toUpperCase()}" created!`);
   };
 
-  const handleImportFullWorkspace = ({
-    importedBookmarks,
-    importedBoardsMeta,
-    importedPreferences
-  }: {
-    importedBookmarks?: Bookmark[];
-    importedBoardsMeta?: CustomBoardMeta[];
-    importedPreferences?: { brightnessMode?: string; glassMode?: string };
-  }) => {
+  const handleImportFullWorkspace = (payload: ParsedWorkspaceImport | Record<string, unknown>) => {
+    const parsed: ParsedWorkspaceImport =
+      payload && Array.isArray((payload as ParsedWorkspaceImport).importedBookmarks)
+        ? (payload as ParsedWorkspaceImport)
+        : parseWorkspaceImport(payload);
+
+    const { importedBookmarks, importedBoardsMeta, importedPreferences } = parsed;
+
     if (Array.isArray(importedBookmarks)) {
       setBookmarks(importedBookmarks);
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(importedBookmarks));
+      } catch (e) {}
+
+      const firstPage = importedBookmarks.find((b) => b.pageName)?.pageName?.toUpperCase() || 'HOME';
+      setCurrentPage(firstPage);
     }
+
     if (Array.isArray(importedBoardsMeta)) {
       setCustomBoardsMeta(importedBoardsMeta);
+      try {
+        localStorage.setItem(LOCAL_STORAGE_BOARDS_KEY, JSON.stringify(importedBoardsMeta));
+      } catch (e) {}
     }
+
     if (importedPreferences) {
       if (importedPreferences.brightnessMode) setBrightnessMode(importedPreferences.brightnessMode);
       if (importedPreferences.glassMode) setGlassMode(importedPreferences.glassMode);
     }
-    showToast(`Full workspace imported! (${importedBookmarks?.length || 0} links restored)`);
+
+    showToast(
+      `Full workspace imported! (${importedBookmarks?.length || 0} links restored across ${importedBoardsMeta?.length || 0} boards)`
+    );
   };
 
   const handleResetData = () => {
