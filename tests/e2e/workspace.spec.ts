@@ -195,12 +195,16 @@ test('the keyboard palette runs commands and opens a saved link in a new tab', a
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('appearance settings persist and a non-HTTPS wallpaper is rejected', async ({ page }) => {
+test('appearance settings persist and unsupported wallpaper files are rejected', async ({ page }) => {
   await button(page, 'Settings').click()
-  await field(page, 'Image address').fill('http://example.test/wallpaper')
-  await button(page, 'Apply').click()
-  await expect(page.getByRole('alert')).toContainText('HTTPS')
+  await page.getByLabel('Wallpaper file').setInputFiles({
+    name: 'scene.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+  })
+  await expect(page.getByRole('alert')).toContainText('PNG, JPEG or WebP')
   await button(page, 'Ocean').click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('slider', { name: 'Wallpaper blur' }).press('End')
   await combo(page, 'Clock').selectOption('hidden')
   await combo(page, 'Cards').selectOption('solid')

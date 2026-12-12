@@ -1,7 +1,5 @@
-import { useMemo, useState } from 'react'
-import { LayoutGrid, List, Plus, SearchX, PanelsTopLeft, X } from 'lucide-react'
+import { LayoutGrid, List, Plus, SearchX, PanelsTopLeft } from 'lucide-react'
 import { Constellation } from '../ui/Constellation'
-import { missingLogoCount } from '../ui/siteLogos'
 import type { Preferences } from '../workspace/model'
 import type { Dashboard } from '../workspace/useDashboard'
 import { BoardCard } from './BoardCard'
@@ -13,15 +11,7 @@ export function Boards({ dashboard }: { dashboard: Dashboard }) {
   const { columns, boardCount, linkCount, filtering } = results
   const motion = useBoardMotion()
   const drag = useBoardDrag(dashboard, motion.capture)
-  const { privacy, remoteIcons } = preferences
-  const iconSettings = useMemo(() => ({ privacy, remoteIcons }), [privacy, remoteIcons])
   const list = preferences.view === 'list'
-  // A saved "off" might be intentional or inherited from the previous default.
-  const [hideLogoPrompt, setHideLogoPrompt] = useState(remoteIcons)
-  const showLogoPrompt = useMemo(
-    () => !hideLogoPrompt && !remoteIcons && !privacy && missingLogoCount([dashboard.page]) > 0,
-    [hideLogoPrompt, remoteIcons, privacy, dashboard.page],
-  )
 
   function switchView(view: Preferences['view']) {
     if (view === preferences.view) return
@@ -65,31 +55,6 @@ export function Boards({ dashboard }: { dashboard: Dashboard }) {
           New board
         </button>
       </div>
-      {showLogoPrompt && !filtering && (
-        <aside className="mb-4 flex flex-wrap items-center gap-2 rounded-control border border-line bg-base-100/90 px-3 py-2 text-label shadow-rim">
-          <p className="basis-full text-muted sm:flex-1">
-            Load missing logos from Google and DuckDuckGo? Only site domains are shared.
-          </p>
-          <button
-            type="button"
-            className="btn btn-sm max-sm:flex-1"
-            onClick={() => {
-              update({ remoteIcons: true })
-              setHideLogoPrompt(true)
-            }}
-          >
-            Enable logos
-          </button>
-          <button
-            type="button"
-            className="tool"
-            aria-label="Dismiss logo suggestion"
-            onClick={() => setHideLogoPrompt(true)}
-          >
-            <X size={16} />
-          </button>
-        </aside>
-      )}
       {boardCount > 0 ? (
         <div
           className="boards"
@@ -101,7 +66,13 @@ export function Boards({ dashboard }: { dashboard: Dashboard }) {
           {columns.map(col => (
             <div className="board-column" key={col[0].column}>
               {col.map(board => (
-                <BoardCard key={board.id} board={board} open={open} preferences={iconSettings} drag={drag} />
+                <BoardCard
+                  key={board.id}
+                  board={board}
+                  open={open}
+                  privacy={preferences.privacy}
+                  drag={drag}
+                />
               ))}
             </div>
           ))}

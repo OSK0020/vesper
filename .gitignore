@@ -10,10 +10,21 @@ dist-ssr/
 .eslintcache
 
 # Local environment and logs
-.env
-.env.*
-!.env.example
-!.env.*.example
+.env*
+.npmrc
+.yarnrc.yml
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.kdbx
+*.credentials.json
+credentials*.json
+service-account*.json
+.aws/
+.ssh/
+secrets/
 *.local
 logs/
 *.log
@@ -24,8 +35,17 @@ pnpm-debug.log*
 lerna-debug.log*
 
 # Private bookmark exports
-lumilist-bookmark-data-*.json
-vesper-backup-*.json
+*bookmark*.json*
+*bookmark*.htm*
+*bookmark*.csv
+*bookmark*.y*ml
+*backup*.json*
+*export*.json*
+*backup*.zip
+*export*.zip
+backups/
+exports/
+playwright/.auth/
 
 # Test output
 coverage/

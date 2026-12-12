@@ -1,6 +1,6 @@
-import { domain, isEmbeddedLogo, type Page } from '../workspace/model'
-
+// Include the entire catalog so the host never sees which logos a workspace uses.
 const files = import.meta.glob<string>('../assets/brands/*.{svg,png}', {
+  query: '?inline',
   eager: true,
   import: 'default',
 })
@@ -47,35 +47,4 @@ export function logoClass(src: string) {
   if (darkMarks.has(src)) return 'site-icon invert'
   if (src === brands.get('lucide.dev')) return 'site-icon bg-white p-0.5'
   return 'site-icon'
-}
-
-// Keep IPs, single-label names and common private and reserved suffixes local.
-function canLookUp(host: string) {
-  return (
-    /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/.test(host) &&
-    !/\.(localhost|local|internal|invalid|test|example|lan|onion|home|arpa|corp)$/.test(host)
-  )
-}
-
-export function lookupUrls(host: string): string[] {
-  if (!canLookUp(host)) return []
-  const name = encodeURIComponent(host)
-  return [
-    'https://www.google.com/s2/favicons?domain=' + name + '&sz=128',
-    'https://icons.duckduckgo.com/ip3/' + name + '.ico',
-  ]
-}
-
-export function missingLogoCount(pages: readonly Page[]) {
-  const missing = new Set<string>()
-  for (const page of pages) {
-    for (const board of page.boards) {
-      for (const link of board.links) {
-        if (isEmbeddedLogo(link.icon)) continue
-        const host = domain(link.url)
-        if (!missing.has(host) && !localLogo(host, link.url) && canLookUp(host)) missing.add(host)
-      }
-    }
-  }
-  return missing.size
 }

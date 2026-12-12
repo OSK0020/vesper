@@ -36,13 +36,13 @@ Vesper is one React application at `/`. Pages are saved collections selected by 
 
 Board headers echo the dusk scene with a layered mountain silhouette and a constellation shaded by the saved accent. Boards with a generic folder icon use their stable IDs to vary the star pattern. The editor previews the icon and color together before saving.
 
-Board container queries stack the site name and domain when individual cards get narrow. At tablet widths, multi-column layouts flow into two balanced columns without splitting a card or rewriting its stored position. Small vector logos stay inline. Raster and larger vector logos load from local assets as they enter the viewport.
+Board container queries stack the site name and domain when individual cards get narrow. At tablet widths, multi-column layouts flow into two balanced columns without splitting a card or rewriting its stored position. The full logo catalog loads with the app so the host can’t infer bookmarks from individual image requests.
 
 `useBoardMotion` records positions around view changes and drops. It animates visible items using transforms and opacity through the browser’s Web Animations API. The active view indicator slides between grid and list. Hover highlights stay inside board boundaries so drag targets stay in place. Reduced motion removes animations, and touch layouts keep edit buttons visible. The board editor uses a single Tab stop for each group of choices and supports arrow navigation.
 
 ## Local assets
 
-[Inter](./public/Inter-LICENSE.txt) is bundled via Fontsource under the SIL Open Font License. UI icons come from Lucide. Site marks in `src/assets/brands/` identify their respective services. Vector marks come from the sites themselves, [SVG Logos](https://icon-sets.iconify.design/logos/) via Iconify and [Simple Icons](https://simpleicons.org/) for NextUI. Some marks have contrast adjustments for dark backgrounds. Raster icons come from the sites’ public favicon files, Google Workspace icons on gstatic.com, and the Google favicon service. The education shortcuts use a locally drawn graduation cap for HaMakpetza and an open book from the Ministry of Education portal for Students.
+[Inter](./public/Inter-LICENSE.txt) is bundled via Fontsource under the SIL Open Font License. UI icons come from Lucide. Site marks in `src/assets/brands/` identify their respective services. Vector marks come from the sites themselves, [SVG Logos](https://icon-sets.iconify.design/logos/) via Iconify and [Simple Icons](https://simpleicons.org/) for NextUI. Some marks have contrast adjustments for dark backgrounds. Raster icons come from the sites’ public favicon files, Google Workspace icons on gstatic.com, and the Google favicon service.
 
 The built-in image generator produced the original wallpaper. The app serves its WebP version at [public/dusk.webp](./public/dusk.webp). Night and Ocean use CSS filters.
 

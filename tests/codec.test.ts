@@ -42,7 +42,6 @@ const seed: Workspace = {
     privacy: true,
     clock: 'hidden',
     view: 'list',
-    remoteIcons: true,
     wallpaper: 'https://example.org/landscape.png',
     blur: 4,
     opacity: 70,
@@ -55,6 +54,13 @@ function backupOf(workspace: Workspace): unknown {
 
 test('a full backup keeps link metadata, empty pages, empty boards and preferences', () => {
   assert.deepEqual(decodeWorkspace(backupOf(seed)), seed)
+})
+
+test('older preferences cannot enable network requests after restore', () => {
+  const backup = { ...seed, exportVersion: 3, exportType: 'vesper-full-workspace-backup' }
+  const restored = decodeWorkspace({ ...backup, preferences: { ...seed.preferences, remoteIcons: true } })
+  assert.equal(restored.preferences.remoteIcons, false)
+  assert.equal(restored.preferences.wallpaper, seed.preferences.wallpaper)
 })
 
 test('v3 repairs colliding identifiers without deleting links or losing the active page', () => {

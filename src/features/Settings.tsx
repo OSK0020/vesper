@@ -1,13 +1,20 @@
 import { type CSSProperties, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, Command, Database, FilePenLine, RotateCcw, Share2 } from 'lucide-react'
-import { defaultPreferences, normalizeUrl } from '../workspace/model'
-import type { Dashboard } from '../workspace/useDashboard'
+import {
+  Check,
+  ChevronRight,
+  Command,
+  Database,
+  FilePenLine,
+  ImagePlus,
+  RotateCcw,
+  Share2,
+} from 'lucide-react'
 import { IconLookup } from './IconLookup'
+import { defaultPreferences } from '../workspace/model'
+import type { Dashboard } from '../workspace/useDashboard'
+import { readWallpaper, wallpaperKind, wallpapers } from '../workspace/wallpaper'
 
-const wallpapers = { dusk: 'Dusk', night: 'Night', ocean: 'Ocean', plain: 'Slate' }
-
-type WallpaperStatus =
-  { step: 'idle' } | { step: 'loading'; url: string } | { step: 'error'; message: string }
+type WallpaperStatus = { step: 'idle' } | { step: 'loading'; file: File } | { step: 'error'; message: string }
 
 const sliders = {
   blur: { label: 'Blur', unit: 'px', min: 0, max: 32 },
@@ -73,46 +80,32 @@ function WallpaperSlider({ field, preferences, update }: WallpaperProps & { fiel
 }
 
 function Wallpaper({ preferences, update }: WallpaperProps) {
-  const { wallpaper } = preferences
-  const [input, setInput] = useState(wallpaper.startsWith('https://') ? wallpaper : '')
+  const kind = wallpaperKind(preferences.wallpaper)
+  const input = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState<WallpaperStatus>({ step: 'idle' })
   const loading = status.step === 'loading'
-  const applyLoaded = useEffectEvent((url: string) => update({ wallpaper: url }))
+  const applyLoaded = useEffectEvent((wallpaper: string) => update({ wallpaper }))
 
   useEffect(() => {
     if (status.step !== 'loading') return
-    const image = new Image()
-    image.referrerPolicy = 'no-referrer'
-    image.onload = () => {
-      applyLoaded(status.url)
-      setStatus({ step: 'idle' })
-    }
-    image.onerror = () => {
-      setStatus({
-        step: 'error',
-        message: 'Could not load this image. Check that the address points to an image file.',
+    let cancelled = false
+    readWallpaper(status.file)
+      .then(wallpaper => {
+        if (cancelled) return
+        applyLoaded(wallpaper)
+        setStatus({ step: 'idle' })
       })
-    }
-    image.src = status.url
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setStatus({
+          step: 'error',
+          message: error instanceof Error ? error.message : 'Could not use this image.',
+        })
+      })
     return () => {
-      image.onload = null
-      image.onerror = null
+      cancelled = true
     }
   }, [status])
-
-  function editAddress(value: string) {
-    setInput(value)
-    setStatus({ step: 'idle' })
-  }
-
-  function apply() {
-    const url = normalizeUrl(input)
-    if (!url?.startsWith('https://')) {
-      setStatus({ step: 'error', message: 'Enter an HTTPS image address.' })
-      return
-    }
-    setStatus({ step: 'loading', url })
-  }
 
   return (
     <fieldset aria-label="Wallpaper" className="space-y-3">
@@ -121,7 +114,7 @@ function Wallpaper({ preferences, update }: WallpaperProps) {
         <button
           className="flex gap-1 items-center text-xs text-base-content/60 hover:text-base-content"
           onClick={() => {
-            editAddress('')
+            setStatus({ step: 'idle' })
             const { wallpaper, opacity, blur } = defaultPreferences
             update({ wallpaper, opacity, blur })
           }}
@@ -135,34 +128,45 @@ function Wallpaper({ preferences, update }: WallpaperProps) {
           <button
             key={id}
             className="text-xs"
-            aria-pressed={wallpaper === id}
+            aria-pressed={kind === id}
             onClick={() => {
+              setStatus({ step: 'idle' })
               update({ wallpaper: id })
-              editAddress('')
             }}
           >
             <span className="scene-preview" data-wallpaper={id}>
-              {wallpaper === id && <Check size={17} />}
+              {kind === id && <Check size={17} />}
             </span>
             {label}
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm">
+          {kind === 'custom' ? 'Custom wallpaper' : 'Image from this device'}
+          <small>PNG, JPEG or WebP up to 12 MB</small>
+        </span>
         <input
-          aria-label="Image address"
-          className="input input-sm min-w-0 flex-1"
-          value={input}
-          type="url"
-          onKeyDown={e => {
-            if (e.key === 'Enter' && input && !loading) apply()
+          ref={input}
+          type="file"
+          hidden
+          aria-label="Wallpaper file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={event => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file) setStatus({ step: 'loading', file })
           }}
-          onChange={e => editAddress(e.target.value)}
-          placeholder="https://example.com/sky.jpg"
         />
-        <button className="btn btn-sm" aria-busy={loading} disabled={!input || loading} onClick={apply}>
-          {loading && <span className="loading loading-xs" />}
-          {loading ? 'Loading…' : 'Apply'}
+        <button
+          type="button"
+          className="btn btn-sm"
+          aria-busy={loading}
+          disabled={loading}
+          onClick={() => input.current?.click()}
+        >
+          {loading ? <span className="loading loading-xs" /> : <ImagePlus size={15} />}
+          {loading ? 'Preparing…' : kind === 'custom' ? 'Change image' : 'Choose image'}
         </button>
       </div>
       {status.step === 'error' && (
@@ -213,7 +217,7 @@ function AppearanceSelect<Value extends string>({
 export function Settings({
   dashboard,
 }: {
-  dashboard: Pick<Dashboard, 'preferences' | 'open' | 'update' | 'page' | 'workspace'>
+  dashboard: Pick<Dashboard, 'preferences' | 'open' | 'update' | 'page'>
 }) {
   const { preferences, open, update, page } = dashboard
   return (
@@ -251,20 +255,18 @@ export function Settings({
           onChange={clock => update({ clock })}
         />
       </div>
-      <div className="space-y-3">
-        <label className="flex items-center justify-between gap-3">
-          <span>
-            Privacy blur<small>Reveal links on hover or keyboard focus.</small>
-          </span>
-          <input
-            type="checkbox"
-            className="toggle toggle-sm"
-            checked={preferences.privacy}
-            onChange={e => update({ privacy: e.target.checked })}
-          />
-        </label>
-        <IconLookup workspace={dashboard.workspace} onChange={remoteIcons => update({ remoteIcons })} />
-      </div>
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          Privacy blur<small>Reveal links on hover or keyboard focus.</small>
+        </span>
+        <input
+          type="checkbox"
+          className="toggle toggle-sm"
+          checked={preferences.privacy}
+          onChange={e => update({ privacy: e.target.checked })}
+        />
+      </label>
+      <IconLookup page={page} />
       <div className="actions">
         <button onClick={() => open({ kind: 'page', page })}>
           <FilePenLine />

@@ -1,16 +1,36 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  // Keep tiny vectors inline. Larger logos are cacheable and only requested when shown.
-  build: {
-    assetsInlineLimit(file, content) {
-      if (!file.includes('/brands/')) return undefined
-      return file.endsWith('.svg') && content.length <= 1024
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: 'vesper-public-assets',
+      apply: 'build',
+      generateBundle() {
+        // A local export accidentally saved under public/ must never ship with the app.
+        for (const fileName of ['dusk.webp', 'favicon.svg', 'Inter-LICENSE.txt']) {
+          this.emitFile({ type: 'asset', fileName, source: readFileSync('public/' + fileName) })
+        }
+      },
+    },
+  ],
+  build: { copyPublicDir: false },
+  server: {
+    watch: { ignored: ['**/homepage/**', '**/test-results/**', '**/playwright-report/**'] },
+    fs: {
+      deny: [
+        '.env*',
+        '*.{crt,pem,key,p12,pfx,cer,der,jks,kdbx}',
+        '.npmrc',
+        '.yarnrc.yml',
+        '**/{.git,.aws,.ssh,secrets,homepage,backups,exports}/**',
+        '**/*{bookmark,backup,export}*.{json,jsonl,csv,htm,html,yml,yaml,zip}',
+        '**/desktop.ini',
+      ],
     },
   },
-  // A synced checkout can restore the separate Homepage project and old Playwright traces.
-  server: { watch: { ignored: ['**/homepage/**', '**/test-results/**', '**/playwright-report/**'] } },
 })

@@ -1,30 +1,18 @@
-import { memo, useEffect, useState, type CSSProperties } from 'react'
-import { domain, isEmbeddedLogo, type Preferences } from '../workspace/model'
-import { localLogo, logoClass, lookupUrls } from './siteLogos'
+import { memo, useState, type CSSProperties } from 'react'
+import { domain, isEmbeddedLogo } from '../workspace/model'
+import { localLogo, logoClass } from './siteLogos'
 
 interface Props {
   url: string
   icon: string | undefined
-  preferences: Pick<Preferences, 'remoteIcons' | 'privacy'> | undefined
 }
 
-export const SiteIcon = memo(function SiteIcon({ url, icon, preferences }: Props) {
+export const SiteIcon = memo(function SiteIcon({ url, icon }: Props) {
   const host = domain(url)
   const [failed, setFailed] = useState<string[]>([])
-  const online = preferences?.remoteIcons && !preferences.privacy
   const custom = isEmbeddedLogo(icon) && !failed.includes(icon) ? icon : undefined
   const local = custom ? undefined : localLogo(host, url)
-  const image =
-    custom ??
-    (local && !failed.includes(local) ? local : undefined) ??
-    (online ? lookupUrls(host).find(src => !failed.includes(src)) : undefined)
-
-  useEffect(() => {
-    if (!failed.length) return
-    const retry = () => setFailed([])
-    window.addEventListener('online', retry)
-    return () => window.removeEventListener('online', retry)
-  }, [failed.length])
+  const image = custom ?? (local && !failed.includes(local) ? local : undefined)
 
   if (!image) {
     const hue = Array.from(host).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 360, 0)

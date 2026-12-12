@@ -3,14 +3,14 @@ import { ArrowUpRight, Ellipsis, GripVertical, Pencil, Plus } from 'lucide-react
 import { Constellation } from '../ui/Constellation'
 import { SymbolIcon } from '../ui/Icons'
 import { SiteIcon } from '../ui/SiteIcon'
-import { domain, type Board, type Preferences } from '../workspace/model'
+import { domain, type Board } from '../workspace/model'
 import type { Dashboard } from '../workspace/useDashboard'
 import type { useBoardDrag } from './useBoardDrag'
 
 interface CardProps {
   board: Board
   open: Dashboard['open']
-  preferences: Pick<Preferences, 'privacy' | 'remoteIcons'>
+  privacy: boolean
 }
 interface Props extends CardProps {
   drag: ReturnType<typeof useBoardDrag>
@@ -18,7 +18,7 @@ interface Props extends CardProps {
 
 const pointerMotion = window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)')
 
-export function BoardCard({ board, open, preferences, drag }: Props) {
+export function BoardCard({ board, open, privacy, drag }: Props) {
   const light = useRef<HTMLSpanElement>(null)
   const style: CSSProperties & { '--accent': string } = { '--accent': board.color }
 
@@ -74,7 +74,7 @@ export function BoardCard({ board, open, preferences, drag }: Props) {
       <BookmarkList
         board={board}
         open={open}
-        preferences={preferences}
+        privacy={privacy}
         moving={drag.movingLink?.boardId === board.id ? drag.movingLink.id : undefined}
         before={drag.linkTarget?.boardId === board.id ? drag.linkTarget.before : undefined}
       />
@@ -87,7 +87,7 @@ interface ListProps extends CardProps {
   before: string | undefined
 }
 
-const BookmarkList = memo(function BookmarkList({ board, open, preferences, moving, before }: ListProps) {
+const BookmarkList = memo(function BookmarkList({ board, open, privacy, moving, before }: ListProps) {
   return (
     <div className="bookmarks grid min-w-0">
       {board.links.map(link => (
@@ -106,12 +106,12 @@ const BookmarkList = memo(function BookmarkList({ board, open, preferences, movi
             rel="noopener noreferrer"
           >
             <span className="site-mark grid shrink-0 place-items-center">
-              <SiteIcon url={link.url} icon={link.icon} preferences={preferences} />
+              <SiteIcon url={link.url} icon={link.icon} />
             </span>
             <span
               className="link-title truncate text-bookmark"
               dir="auto"
-              title={preferences.privacy ? undefined : link.title}
+              title={privacy ? undefined : link.title}
             >
               {link.title}
             </span>

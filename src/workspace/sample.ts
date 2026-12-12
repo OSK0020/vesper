@@ -56,7 +56,6 @@ export const sample: Workspace = {
           ['Twitch', 'twitch.tv'],
         ]),
         board('Reading', 'book', 4, 2, [
-          ['Hacker News', 'news.ycombinator.com'],
           ['Medium', 'medium.com'],
           ['Reddit', 'reddit.com'],
           ['Product Hunt', 'producthunt.com'],

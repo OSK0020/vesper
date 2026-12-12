@@ -205,7 +205,7 @@ function LinkFields({
   readingLogo,
   setReadingLogo,
 }: {
-  dashboard: Pick<Dashboard, 'page' | 'workspace' | 'preferences'>
+  dashboard: Pick<Dashboard, 'page' | 'workspace'>
   readingLogo: boolean
   setReadingLogo: (busy: boolean) => void
   editor: Extract<Editor, { kind: 'link' }>
@@ -234,7 +234,7 @@ function LinkFields({
         {logo !== undefined && <input type="hidden" name="logo" value={logo} />}
         <span className="input">
           {preview ? (
-            <SiteIcon url={preview} icon={icon} preferences={savedHost ? dashboard.preferences : undefined} />
+            <SiteIcon url={preview} icon={icon} />
           ) : (
             isEmbeddedLogo(icon) && <img className="site-icon" src={icon} alt="" />
           )}

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { encodeWorkspace } from '../../src/workspace/codec'
+import { sample } from '../../src/workspace/sample'
 import { storageKey } from '../../src/workspace/storage'
 
 async function readStoredWorkspace(page: Page): Promise<unknown> {
@@ -58,31 +60,91 @@ test('the default workspace needs no external services and remains editable afte
   expect(await page.pageErrors()).toEqual([])
 })
 
-test('a custom wallpaper finishing after closing settings cannot undo newer edits', async ({ page }) => {
-  const url = 'https://assets.example.test/scene.svg'
-  let release: (() => void) | undefined
-  const pending = new Promise<void>(resolve => {
-    release = resolve
+test('an older backup with an online wallpaper stays local during restore and reload', async ({ page }) => {
+  const wallpaper = 'https://assets.example.test/scene.jpg'
+  const backup = encodeWorkspace({
+    ...sample,
+    preferences: { ...sample.preferences, wallpaper, view: 'list' },
   })
-  if (!release) throw new Error('Wallpaper response was not initialized')
-  await page.route(url, async route => {
-    await pending
-    await route.fulfill({
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" />',
-    })
+  const requests: string[] = []
+  await page.route('https://assets.example.test/**', route => {
+    requests.push(route.request().url())
+    return route.abort()
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'Settings' }).click()
-  const sent = page.waitForRequest(url)
-  await page.getByRole('textbox', { name: 'Image address' }).fill(url)
-  await page.getByRole('button', { name: 'Apply' }).click()
-  await sent
+  await page.getByRole('button', { name: 'Backup and restore' }).click()
+  await page.getByLabel('Import JSON file').setInputFiles({
+    name: 'old-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(backup),
+  })
+  await page.getByRole('button', { name: 'Restore workspace' }).click()
+  await expect(page.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(page.locator('.scenery img')).toHaveAttribute('src', '/dusk.webp')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(requests).toEqual([])
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('a local wallpaper is resized, saved and reset without an upload', async ({ page, baseURL }) => {
+  const external: string[] = []
+  await page.route(
+    url => /^https?:$/.test(url.protocol) && url.origin !== baseURL,
+    route => {
+      external.push(route.request().url())
+      return route.abort()
+    },
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const file = page.getByLabel('Wallpaper file')
+  await file.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad image') })
+  await expect(page.getByRole('alert')).toContainText('Could not read')
+  await file.setInputFiles('public/dusk.webp')
+  const scene = page.locator('.scenery')
+  await expect(scene).toHaveAttribute('data-wallpaper', 'custom')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.reload()
+  await expect(scene.locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+  const dimensions = await scene.locator('img').evaluate(async (image: HTMLImageElement) => {
+    await image.decode()
+    return [image.naturalWidth, image.naturalHeight]
+  })
+  expect(Math.max(...dimensions)).toBeLessThanOrEqual(1920)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Reset wallpaper' }).click()
+  await expect(scene).toHaveAttribute('data-wallpaper', 'dusk')
+  expect(external).toEqual([])
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('a custom wallpaper finishing after closing settings cannot undo newer edits', async ({ page }) => {
+  await page.goto('/')
+  const finish = await page.evaluateHandle(() => {
+    const decode = window.createImageBitmap.bind(window)
+    let release: (() => void) | undefined
+    const pending = new Promise<void>(resolve => {
+      release = resolve
+    })
+    let bitmap: Promise<ImageBitmap> | undefined
+    window.createImageBitmap = (source: ImageBitmapSource) => {
+      bitmap = pending.then(() => decode(source))
+      return bitmap
+    }
+    return async () => {
+      if (!bitmap) throw new Error('Wallpaper decoding did not start')
+      release?.()
+      await bitmap
+    }
+  })
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByLabel('Wallpaper file').setInputFiles('public/dusk.webp')
+  await expect(page.getByRole('button', { name: /Preparing/ })).toBeDisabled()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Privacy blur' }).click()
-  const response = page.waitForResponse(url)
-  release()
-  await (await response).finished()
+  await finish.evaluate(resume => resume())
   await page.evaluate(
     () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   )

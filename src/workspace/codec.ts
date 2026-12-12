@@ -9,6 +9,7 @@ import {
   uid,
 } from './model.ts'
 import type { Board, Bookmark, Page, Preferences, Workspace } from './model.ts'
+import { isLocalWallpaper } from './wallpaper.ts'
 
 const format = 'vesper-full-workspace-backup'
 const lumiList = 'lumilist-bookmark-portability'
@@ -65,9 +66,12 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
   const view = choice(raw.view, ['grid', 'list'])
   const clock = choice(raw.clock, ['12h', '24h', 'hidden'])
   const { blur, opacity, privacy, remoteIcons } = raw
-  const wallpaper =
-    choice(raw.wallpaper, ['dusk', 'night', 'ocean', 'plain']) ??
-    (/^https:\/\//i.test(text(raw.wallpaper)) && normalizeUrl(text(raw.wallpaper)))
+  const source = text(raw.wallpaper)
+  // Preserve older HTTPS preferences for backup compatibility. Rendering only accepts local images.
+  const wallpaper = isLocalWallpaper(source)
+    ? source
+    : (choice(source, ['dusk', 'night', 'ocean', 'plain']) ??
+      (/^https:\/\//i.test(source) && normalizeUrl(source)))
   check(
     glassMode &&
       brightnessMode &&
@@ -89,7 +93,7 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     clock,
     wallpaper,
     privacy,
-    remoteIcons,
+    remoteIcons: false,
     blur: clamp(blur, 0, 32),
     opacity: clamp(opacity, 10, 100),
   }

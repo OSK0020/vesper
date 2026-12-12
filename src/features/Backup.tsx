@@ -3,7 +3,6 @@ import { CircleAlert, Download, FileJson, RotateCcw, Upload } from 'lucide-react
 import { download } from '../ui/download'
 import { decodeWorkspace, encodeWorkspace } from '../workspace/codec'
 import type { Workspace } from '../workspace/model'
-import { IconLookup } from './IconLookup'
 
 interface BackupProps {
   workspace: Workspace
@@ -29,7 +28,6 @@ function summary(workspace: Workspace) {
 
 function Preview({ fileName, next }: { fileName: string; next: Workspace }) {
   const { wallpaper } = next.preferences
-  const wallpaperHost = wallpaper.startsWith('https://') ? new URL(wallpaper).host : ''
   return (
     <div className="space-y-4" aria-live="polite">
       <div className="flex items-center gap-3 rounded-box bg-base-200 p-4">
@@ -42,9 +40,9 @@ function Preview({ fileName, next }: { fileName: string; next: Workspace }) {
         </div>
       </div>
       <p>Restoring this file will replace your current pages, bookmarks and settings.</p>
-      {wallpaperHost && (
+      {wallpaper.startsWith('https://') && (
         <p className="rounded-field bg-warning/10 p-3 text-xs leading-relaxed wrap-anywhere">
-          The wallpaper will load from <strong>{wallpaperHost}</strong>.
+          This backup uses an online wallpaper. Vesper will show Dusk until you choose a local image.
         </p>
       )}
     </div>
@@ -90,16 +88,7 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
     return (
       <div className="space-y-6 text-sm">
         {stage.step === 'restore' ? (
-          <>
-            <Preview fileName={stage.fileName} next={stage.next} />
-            <IconLookup
-              workspace={stage.next}
-              onChange={remoteIcons => {
-                const preferences = { ...stage.next.preferences, remoteIcons }
-                setStage({ ...stage, next: { ...stage.next, preferences } })
-              }}
-            />
-          </>
+          <Preview fileName={stage.fileName} next={stage.next} />
         ) : (
           <div className="space-y-2">
             <h3 className="font-semibold">Reset this workspace?</h3>
@@ -138,6 +127,9 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
         <div>
           <h3 className="font-semibold">Save a copy</h3>
           <p className="mt-1 text-xs text-base-content/65">{summary(workspace)}</p>
+          <p className="mt-1 text-xs text-muted">
+            The file contains your links, notes and images in plain text. Keep it private.
+          </p>
         </div>
         <button type="button" data-focus className="btn btn-primary" onClick={exportFile} disabled={reading}>
           <Download size={16} /> Export JSON

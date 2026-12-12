@@ -34,7 +34,8 @@ export interface Preferences {
   opacity: number
   clock: '12h' | '24h' | 'hidden'
   privacy: boolean
-  remoteIcons: boolean
+  // Required by the v3 backup format. Saved preferences never enable network lookups.
+  remoteIcons: false
 }
 
 export interface Workspace {
@@ -52,7 +53,7 @@ export const defaultPreferences: Preferences = {
   opacity: 100,
   clock: '24h',
   privacy: false,
-  remoteIcons: true,
+  remoteIcons: false,
 }
 
 export const accents: readonly [string, ...string[]] = [

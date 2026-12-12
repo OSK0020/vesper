@@ -76,7 +76,7 @@ function matches(dashboard: Dashboard, text: string) {
           items.push({
             label: link.title,
             detail,
-            icon: <SiteIcon url={link.url} icon={link.icon} preferences={preferences} />,
+            icon: <SiteIcon url={link.url} icon={link.icon} />,
             link: true,
             run: () => {
               window.open(link.url, '_blank', 'noopener,noreferrer')

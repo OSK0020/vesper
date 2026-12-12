@@ -2,7 +2,7 @@
 
 Vesper is a personal, local-first bookmark dashboard for a browser start page. Each page holds boards of links. You can drag a board by its header, move links between boards, or use the editors to move items across pages. Vesper shows a starter collection on first use, after a reset or as a temporary fallback if it cannot read your saved workspace.
 
-This is a personal learning project by Ori Stern, inspired by **LumiList – Smart Bookmark Manager**. It is intended for experimentation and private use.
+Vesper is an open-source bookmark dashboard inspired by LumiList.
 
 ![Vesper showing the Home dashboard with six boards](./docs/preview.jpg)
 
@@ -46,13 +46,11 @@ Bookmarks are stored in the browser for each origin. A deployment starts with it
 
 Vesper saves a versioned document under `vesper_workspace_v3` in browser local storage. Each browser profile and origin has its own workspace. The first edit migrates any recognized older Vesper data while leaving the old keys intact. If storage is blocked, corrupt or full, a warning explains when edits are temporary. Export your current workspace before closing that tab.
 
-The starter workspace loads its font, scenery and icons locally. You can keep editing an open page without connectivity. A fresh load needs the site to be available. Vesper uses a custom logo first, then checks its local library for the website or a matching parent domain. Legacy imports also recognize embedded raster images in `favicon`, `faviconUrl` and `favIconUrl`.
+The app stores your collection in this browser. Vesper checks your custom logo first, then a bundled catalog, then shows the site’s initial. It never sends a bookmark domain to a favicon service. You can keep editing an open page offline. A fresh load requires the site to be available. Following a link opens its destination in a new tab.
 
-New workspaces and pre-v3 installations without a saved preference look up missing icons automatically. For eligible saved sites, Vesper requests a 128px favicon from Google and tries DuckDuckGo if loading fails. It sends the domain without the bookmark path, query or referrer. If both requests fail, the link shows an initial. Privacy blur suspends lookups. Draft addresses and backup previews never trigger requests.
+To customize the wallpaper, select a PNG, JPEG or WebP file up to 12 MB on this device. Vesper saves a smaller copy without file metadata. Older online wallpaper addresses remain in restored backups but display Dusk without contacting the host.
 
-**Settings → Look up missing icons** controls both providers. Vesper respects existing saved choices. When lookups are off, you can also choose **Enable logos** on a page with missing icons or turn them on when confirming a restore. A custom wallpaper loads from the HTTPS host you enter.
-
-Privacy blur visually hides link details until you hover or focus them. In the command palette, use the arrow keys to reveal the selected link. The browser still stores readable data. JSON backups include URLs, notes, settings and any custom wallpaper address. Keep them private.
+Privacy blur visually hides link details until you hover or focus them. In the command palette, use the arrow keys to reveal the selected link. The browser still stores readable data. JSON backups include URLs, notes, settings, custom images and any older wallpaper address. Backups are unencrypted. Keep them private.
 
 **Settings → Backup and restore** exports the full workspace, previews a Vesper or LumiList backup, or resets to the starter collection. A restore replaces the current workspace after confirmation. Export a copy before replacing it or clearing browser data.
 
