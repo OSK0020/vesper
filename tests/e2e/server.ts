@@ -7,6 +7,7 @@ export default async function startServer(config: FullConfig) {
   if (!baseURL) throw new Error('Configure a Playwright baseURL to start the preview server.')
   const { hostname, port } = new URL(baseURL)
   const server = await preview({
+    configFile: 'vite.config.ts',
     preview: { host: hostname, port: Number(port), strictPort: true },
     logLevel: 'error',
   })

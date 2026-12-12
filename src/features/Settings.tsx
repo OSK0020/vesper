@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useEffectEvent, useLayoutEffect, useRef,
 import { Check, ChevronRight, Command, Database, FilePenLine, RotateCcw, Share2 } from 'lucide-react'
 import { defaultPreferences, normalizeUrl } from '../workspace/model'
 import type { Dashboard } from '../workspace/useDashboard'
+import { IconLookup } from './IconLookup'
 
 const wallpapers = { dusk: 'Dusk', night: 'Night', ocean: 'Ocean', plain: 'Slate' }
 
@@ -212,7 +213,7 @@ function AppearanceSelect<Value extends string>({
 export function Settings({
   dashboard,
 }: {
-  dashboard: Pick<Dashboard, 'preferences' | 'open' | 'update' | 'page'>
+  dashboard: Pick<Dashboard, 'preferences' | 'open' | 'update' | 'page' | 'workspace'>
 }) {
   const { preferences, open, update, page } = dashboard
   return (
@@ -262,17 +263,7 @@ export function Settings({
             onChange={e => update({ privacy: e.target.checked })}
           />
         </label>
-        <label className="flex items-center justify-between gap-3">
-          <span>
-            Look up missing icons<small>Shares bookmark domains with Google.</small>
-          </span>
-          <input
-            type="checkbox"
-            className="toggle toggle-sm"
-            checked={preferences.remoteIcons}
-            onChange={e => update({ remoteIcons: e.target.checked })}
-          />
-        </label>
+        <IconLookup workspace={dashboard.workspace} onChange={remoteIcons => update({ remoteIcons })} />
       </div>
       <div className="actions">
         <button onClick={() => open({ kind: 'page', page })}>

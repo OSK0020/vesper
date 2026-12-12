@@ -135,6 +135,38 @@ test('LumiList imports active rows in page, column, board, then link order', () 
   )
 })
 
+test('legacy imports prefer embedded logos and ignore external favicon addresses', () => {
+  const png =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+  const remote = 'https://example.org/favicon.ico'
+  const bookmarks = [
+    { icon: png, favicon: gif },
+    { icon: 'book', favicon: gif, faviconUrl: png },
+    { favicon: remote, faviconUrl: png, favIconUrl: gif },
+    { faviconUrl: null, favIconUrl: gif },
+    { icon: 'book', faviconUrl: remote },
+    { favicon: remote, favIconUrl: 'data:image/svg+xml;base64,PHN2Zy8+' },
+  ].map(fields => ({ ...fields, status: 'active', url: 'https://example.org/' }))
+  for (const raw of [
+    { importedBookmarks: bookmarks },
+    { bookmarks },
+    { exportType: 'lumilist-bookmark-portability', bookmarks },
+  ]) {
+    const { links } = boardAt(decodeWorkspace(raw))
+    assert.deepEqual(
+      links.map(link => link.icon),
+      [png, gif, png, gif, 'book', undefined],
+    )
+  }
+
+  const v3 = structuredClone(seed)
+  const [link] = boardAt(v3, 1, 1).links
+  assert.ok(link)
+  Object.assign(link, { favicon: gif })
+  assert.deepEqual(decodeWorkspace(backupOf(v3)), seed)
+})
+
 test('old Vesper backups preserve duplicate URLs, page-scoped boards and style overrides', () => {
   const link = { id: 'same', url: 'example.com', boardName: 'Media' }
   const workspace = decodeWorkspace(

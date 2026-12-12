@@ -1,0 +1,22 @@
+# Only send Vesper build inputs to Vercel. The build also type-checks the tests.
+/*
+!index.html
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!vercel.json
+!src
+!public
+!tests
+!playwright.config.ts
+
+# Exclude private exports and local files even within an included directory.
+.env*
+*.local
+*.log
+desktop.ini
+.DS_Store
+Thumbs.db
+lumilist-bookmark-data-*.json
+vesper-backup-*.json

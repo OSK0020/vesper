@@ -11,5 +11,6 @@ export default defineConfig({
       return file.endsWith('.svg') && content.length <= 1024
     },
   },
-  server: { watch: { ignored: ['**/homepage/**'] } },
+  // A synced checkout can restore the separate Homepage project and old Playwright traces.
+  server: { watch: { ignored: ['**/homepage/**', '**/test-results/**', '**/playwright-report/**'] } },
 })

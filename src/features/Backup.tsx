@@ -3,6 +3,7 @@ import { CircleAlert, Download, FileJson, RotateCcw, Upload } from 'lucide-react
 import { download } from '../ui/download'
 import { decodeWorkspace, encodeWorkspace } from '../workspace/codec'
 import type { Workspace } from '../workspace/model'
+import { IconLookup } from './IconLookup'
 
 interface BackupProps {
   workspace: Workspace
@@ -27,7 +28,7 @@ function summary(workspace: Workspace) {
 }
 
 function Preview({ fileName, next }: { fileName: string; next: Workspace }) {
-  const { wallpaper, remoteIcons } = next.preferences
+  const { wallpaper } = next.preferences
   const wallpaperHost = wallpaper.startsWith('https://') ? new URL(wallpaper).host : ''
   return (
     <div className="space-y-4" aria-live="polite">
@@ -41,15 +42,10 @@ function Preview({ fileName, next }: { fileName: string; next: Workspace }) {
         </div>
       </div>
       <p>Restoring this file will replace your current pages, bookmarks and settings.</p>
-      {(wallpaperHost || remoteIcons) && (
-        <div className="space-y-1 rounded-field bg-warning/10 p-3 text-xs leading-relaxed wrap-anywhere">
-          {wallpaperHost && (
-            <p>
-              The wallpaper will load from <strong>{wallpaperHost}</strong>.
-            </p>
-          )}
-          {remoteIcons && <p>Remote icons will send bookmark domains to Google (www.google.com).</p>}
-        </div>
+      {wallpaperHost && (
+        <p className="rounded-field bg-warning/10 p-3 text-xs leading-relaxed wrap-anywhere">
+          The wallpaper will load from <strong>{wallpaperHost}</strong>.
+        </p>
       )}
     </div>
   )
@@ -94,7 +90,16 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
     return (
       <div className="space-y-6 text-sm">
         {stage.step === 'restore' ? (
-          <Preview fileName={stage.fileName} next={stage.next} />
+          <>
+            <Preview fileName={stage.fileName} next={stage.next} />
+            <IconLookup
+              workspace={stage.next}
+              onChange={remoteIcons => {
+                const preferences = { ...stage.next.preferences, remoteIcons }
+                setStage({ ...stage, next: { ...stage.next, preferences } })
+              }}
+            />
+          </>
         ) : (
           <div className="space-y-2">
             <h3 className="font-semibold">Reset this workspace?</h3>

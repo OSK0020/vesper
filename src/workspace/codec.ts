@@ -1,4 +1,13 @@
-import { accentAt, defaultPreferences, domain, isBoardColor, isColumn, normalizeUrl, uid } from './model.ts'
+import {
+  accentAt,
+  defaultPreferences,
+  domain,
+  isBoardColor,
+  isColumn,
+  isEmbeddedLogo,
+  normalizeUrl,
+  uid,
+} from './model.ts'
 import type { Board, Bookmark, Page, Preferences, Workspace } from './model.ts'
 
 const format = 'vesper-full-workspace-backup'
@@ -111,6 +120,10 @@ function readLink(raw: Row, id: string, legacy = false): Bookmark {
     const value = raw[key]
     if (typeof value === 'string') link[key] = value
     else check(legacy || value === undefined, 'Invalid bookmark ' + key + '.')
+  }
+  if (legacy && !isEmbeddedLogo(link.icon)) {
+    const embedded = [raw.favicon, raw.faviconUrl, raw.favIconUrl].map(text).find(isEmbeddedLogo)
+    if (embedded) link.icon = embedded
   }
   return link
 }

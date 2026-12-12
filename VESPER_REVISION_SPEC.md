@@ -42,7 +42,7 @@ Board container queries stack the site name and domain when individual cards get
 
 ## Local assets
 
-[Inter](./public/Inter-LICENSE.txt) is bundled via Fontsource under the SIL Open Font License. UI icons come from Lucide. Site marks in `src/assets/brands/` identify their respective services. Vector marks come from [SVG Logos](https://icon-sets.iconify.design/logos/) via Iconify, with contrast adjustments for dark backgrounds. Raster icons come from the sites’ public favicon files, Google Workspace icons on gstatic.com, and the Google favicon service. The education shortcuts use a locally drawn graduation cap for HaMakpetza and an open book from the Ministry of Education portal for Students.
+[Inter](./public/Inter-LICENSE.txt) is bundled via Fontsource under the SIL Open Font License. UI icons come from Lucide. Site marks in `src/assets/brands/` identify their respective services. Vector marks come from the sites themselves, [SVG Logos](https://icon-sets.iconify.design/logos/) via Iconify and [Simple Icons](https://simpleicons.org/) for NextUI. Some marks have contrast adjustments for dark backgrounds. Raster icons come from the sites’ public favicon files, Google Workspace icons on gstatic.com, and the Google favicon service. The education shortcuts use a locally drawn graduation cap for HaMakpetza and an open book from the Ministry of Education portal for Students.
 
 The built-in image generator produced the original wallpaper. The app serves its WebP version at [public/dusk.webp](./public/dusk.webp). Night and Ocean use CSS filters.
 

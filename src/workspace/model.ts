@@ -52,7 +52,7 @@ export const defaultPreferences: Preferences = {
   opacity: 100,
   clock: '24h',
   privacy: false,
-  remoteIcons: false,
+  remoteIcons: true,
 }
 
 export const accents: readonly [string, ...string[]] = [
