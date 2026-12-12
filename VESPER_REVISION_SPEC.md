@@ -1,248 +1,54 @@
-# VESPER: UI/UX Enhancement & Design System Specification
+# Vesper rebuild blueprint
 
-**Project**: VESPER (Visual Bookmark & Workspace Manager)
-**Target Stack**: React 19, Vite, Tailwind CSS v4, Framer Motion
-**Design Philosophy**: Elite Developer Tools, High-End Visual Workspaces, Glassmorphism, Micro-interactions
+## Product scope
 
----
+Vesper is one React application at `/`. Pages are saved collections selected by tabs. The workspace, search results, command palette and edit, settings, backup and sharing dialogs run in the browser. There is no application server, sign-in or remote database.
 
-## 1. Executive Audit & Design Vision
+| Audit finding | Rebuild decision |
+| --- | --- |
+| Page names came from link rows, so empty pages vanished. An empty saved collection repopulated on reload. | Store pages, boards and links as an ordered tree. Save the active page and an explicit empty state. |
+| Deletes matched URLs and board actions matched names across pages. | Identify entities by stable IDs. Allow duplicate URLs and scope board names to their page. Confirm deletes and offer undo. |
+| The search field opened a dialog on focus and could not filter the page. | Separate in-page filtering from global commands. Both search link titles, URLs and notes. |
+| Hover-only actions and independently managed overlays were difficult to use with touch and keyboards. | Use one native modal at a time, restore focus and provide explicit edit controls. Offer one through four board columns and a list view. |
+| Local state and JSON imports had divergent validation. Some storage failures were silent. | Decode at the boundary, preview imports, persist the whole workspace in one write and warn when changes cannot be saved. |
+| The hero used space for promotional copy. Glass settings lacked a working visual change. | Give the header a local clock and search. Use a dusk landscape, selectable card finishes and reduced-motion support. Keep board controls stationary during drag. |
+| The build skipped TypeScript and no browser tests covered existing behavior. | Type-check source, tests and config at build time. Exercise production output with Playwright. |
 
-Based on the audit of the live VESPER application (`vesper-jet.vercel.app`), the core structure demonstrates a solid foundation. However, to elevate the platform to the caliber of tools like Linear, Vercel, and Raycast, we must refine the visual density, elevate the surface treatments (glassmorphism), and integrate dynamic micro-interactions.
+## Code map
 
-**Key Areas for Fidelity Upgrades:**
-- **Hero Title**: Current headers lack the metallic typographic gradients needed for premium visual weight.
-- **Card Surfaces**: Bento boards and link cards require dynamic hover glow states, border beam effects, and magnetic interactions inspired by Aceternity UI and Magic UI.
-- **Grid Architecture**: Enhance the bento board gaps for perfect layout rhythm and clearance.
-- **Z-Index & Blur Balance**: Modals and palettes require deeper, richer background blurs (`backdrop-blur-2xl bg-black/60`) to emulate native macOS/Raycast ergonomics.
+- `src/workspace/model.ts` defines the workspace and validates colors, columns and HTTP(S) addresses. `operations.ts` owns edits and ordering. `search.ts` produces page results in display order.
+- `src/workspace/codec.ts` and `storage.ts` handle import, export and browser persistence. `sample.ts` supplies new-workspace data.
+- `src/workspace/useDashboard.ts` coordinates navigation, panels, history, warnings and cross-tab updates.
+- `src/features/` contains the workspace, editors, drag interactions, palette, settings, backup and share card. `src/ui/` contains the shared dialog, icon rendering and download utility.
+- `src/styles/theme.css` defines the daisyUI theme and Tailwind tokens for type, color, spacing, corners, shadows and motion. `src/index.css` loads the component styles and global interaction rules. Tailwind scans the application shell, features and shared UI.
+- The TypeScript project checks all source files, tests and tooling with strict optional properties, indexed access, overrides and return paths. Oxlint rejects explicit `any` and non-null assertions.
+- `tests/` covers the model, ordering, search, serialization and migration. `tests/e2e/` covers real browser interactions, including touch emulation.
 
----
+## Compatibility
 
-## 2. Global Design Tokens & Tailwind v4 Primitives
+- Legacy storage reads `vesper_bookmarks_data`, `vesper_boards_meta`, `vesper_glass_mode` and `vesper_brightness_mode`.
+- Early backups use `importedBookmarks` with optional `importedBoardsMeta` and `importedPreferences`. Version 2 uses `bookmarks` and `customBoardsMeta`. Deleted and trashed links stay excluded.
+- LumiList portability files import active links in page, column, board and bookmark order. Empty placeholder entries are ignored.
+- Version 3 exports the whole tree and preferences. Invalid structures and unsupported URL schemes fail before replacement. Old clients cannot read the new format.
+- An idle tab follows changes from another tab. An editing tab keeps its draft in memory and warns before a stale copy can overwrite newer saved work.
 
-Establish a consistent foundation of utility variables utilizing Tailwind v4's modern engine.
+## Visual system
 
-### Core Surface Classes
-- **App Background**: `bg-zinc-950 text-zinc-50 selection:bg-white/20 selection:text-white`
-- **Glass Base (Vercel-inspired)**: `bg-[#0c120e]/80 backdrop-blur-xl border border-white/10 shadow-[0_4px_24px_-8px_rgba(0,0,0,0.5)]`
-- **Elevated Glass (Hover)**: `hover:bg-zinc-800/60 hover:border-white/20 transition-all duration-300 ease-out`
+Board headers echo the dusk scene with a layered mountain silhouette and a constellation shaded by the saved accent. Boards with a generic folder icon use their stable IDs to vary the star pattern. The editor previews the icon and color together before saving.
 
----
+Board container queries stack the site name and domain when individual cards get narrow. At tablet widths, multi-column layouts flow into two balanced columns without splitting a card or rewriting its stored position. Small vector logos stay inline. Raster and larger vector logos load from local assets as they enter the viewport.
 
-## 3. Hero Section & Typography Engine
+`useBoardMotion` records positions around view changes and drops. It animates visible items using transforms and opacity through the browser’s Web Animations API. The active view indicator slides between grid and list. Hover highlights stay inside board boundaries so drag targets stay in place. Reduced motion removes animations, and touch layouts keep edit buttons visible. The board editor uses a single Tab stop for each group of choices and supports arrow navigation.
 
-The hero section must immediately communicate premium quality. We deploy a metallic gradient text effect, an ambient glow background (React Bits / Aceternity inspired), and a highly refined status pill.
+## Local assets
 
-### 3.1 Status Pill Badge (Linear Inspired)
-A crisp, compact status indicator featuring a pulsing LED dot.
+[Inter](./public/Inter-LICENSE.txt) is bundled via Fontsource under the SIL Open Font License. UI icons come from Lucide. Site marks in `src/assets/brands/` identify their respective services. Vector marks come from [SVG Logos](https://icon-sets.iconify.design/logos/) via Iconify, with contrast adjustments for dark backgrounds. Raster icons come from the sites’ public favicon files, Google Workspace icons on gstatic.com, and the Google favicon service. The education shortcuts use a locally drawn graduation cap for HaMakpetza and an open book from the Ministry of Education portal for Students.
 
-```jsx
-import { motion } from "framer-motion";
+The built-in image generator produced the original wallpaper. The app serves its WebP version at [public/dusk.webp](./public/dusk.webp). Night and Ocean use CSS filters.
 
-export const StatusBadge = () => (
-  <motion.div 
-    initial={{ opacity: 0, y: -10 }}
-    animate={{ opacity: 1, y: 0 }}
-    className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-white/[0.03] backdrop-blur-md shadow-sm"
-  >
-    <span className="relative flex h-2 w-2">
-      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-    </span>
-    <span className="text-xs font-medium tracking-wide text-zinc-300">
-      VESPER v2.0 Live
-    </span>
-  </motion.div>
-);
-```
+<details>
+<summary>Wallpaper generation prompt</summary>
 
-### 3.2 Metallic Hero Typography
-Utilizing advanced background clipping for a sleek, anodized metal look with ambient background glow.
+Use case: stylized-concept. A beautiful ultra-wide panoramic 2.6:1 edge-to-edge wallpaper illustration for a relaxing productivity app. Artwork alone, absolutely NO text, no UI, no typography. Looking across layers of alpine mountains and pine forests receding into hazy violet mist at late dusk. Lyrical atmospheric hand-painted digital scenery, expressive clean stylized silhouettes, premium illustrated indie adventure game landscape, delicate brushwork in the sky, subtle paper grain. Top 25% of sky is deep midnight navy indigo scattered with a few fine glinting stars, shifting smoothly to soft periwnkle purple, dusty mauve then radiant peach pink along the horizon. Wispy streaks of painterly pink clouds lit from below, mainly on the far left and far right edges. One small luminous cream full moon with subtle halo hanging slightly ABOVE the mountain skyline on the far RIGHT at x=79% y=32%, diameter just 4% of the image width. A tiny trail of 4 silhouetted soaring birds on the left. Middle of image at x=50% must be calm open violet twilight sky. The horizon is HALF WAY down the image. Dark beautifully detailed mountain silhouettes frame BOTH sides rising to peaks around y=40% at the sides, descending towards the center at y=62%; subtle pale pink light on some edges, layers of distant lavender hills disappearing into the hazy horizon, rich depth and perspective. Silhouettes of craggy conifer trees at edges, deep inky blue foreground forest fills the entire bottom 30% of image fading to solid very dark navy. Peaceful, vivid, enchanting and cinematic. No buildings, no people, no signs, no borders, no icons, no lettering, no watermark, no planets or extra moons.
 
-```jsx
-export const HeroTitle = () => (
-  <div className="relative text-center max-w-4xl mx-auto mt-8">
-    {/* Ambient Backdrop Glow */}
-    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-white/5 blur-[120px] rounded-full pointer-events-none -z-10" />
-    
-    <h1 className="text-5xl sm:text-7xl font-bold tracking-tight pb-2">
-      <span className="bg-gradient-to-r from-white via-neutral-200 to-neutral-400 bg-clip-text text-transparent drop-shadow-sm">
-        Curate Your Digital Mind.
-      </span>
-    </h1>
-    <p className="mt-4 text-lg text-zinc-400 max-w-2xl mx-auto font-medium">
-      The visual workspace for elite engineers and designers.
-    </p>
-  </div>
-);
-```
-
----
-
-## 4. Bento Board Grids & Card Interactions
-
-Bento grids must feel structured yet organic. We integrate Magic UI's Border Beam and Aceternity's Spotlight effects to create interactive depth with smooth card elevations.
-
-### 4.1 Bento Card Container Structure
-
-```jsx
-import { useRef, useState } from "react";
-
-export const BentoCard = ({ children, title }) => {
-  const divRef = useRef(null);
-  const [isFocused, setIsFocused] = useState(false);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-
-  const handleMouseMove = (e) => {
-    if (!divRef.current || isFocused) return;
-    const rect = divRef.current.getBoundingClientRect();
-    setPosition({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-  };
-
-  return (
-    <div
-      ref={divRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsFocused(true)}
-      onMouseLeave={() => setIsFocused(false)}
-      className="group relative overflow-hidden rounded-2xl bg-[#0c120e]/80 backdrop-blur-xl border border-white/10 transition-all duration-500 hover:border-white/20 hover:shadow-[0_8px_32px_-12px_rgba(255,255,255,0.1)] hover:-translate-y-0.5 p-6 flex flex-col gap-4"
-    >
-      {/* Spotlight Hover Effect (React Bits / Aceternity) */}
-      <div
-        className="pointer-events-none absolute -inset-px opacity-0 transition duration-300 group-hover:opacity-100"
-        style={{
-          background: `radial-gradient(600px circle at ${position.x}px ${position.y}px, rgba(255,255,255,0.06), transparent 40%)`,
-        }}
-      />
-      
-      {/* Dynamic board accent border */}
-      <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-
-      <h3 className="text-zinc-100 font-semibold text-lg tracking-tight z-10">{title}</h3>
-      <div className="z-10 text-zinc-400 text-sm">
-        {children}
-      </div>
-    </div>
-  );
-};
-```
-
-### 4.2 Grid Layout Configuration
-Use strict column gaps and masonry-style layout scaling.
-
-```jsx
-<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 auto-rows-[minmax(180px,auto)] p-4 sm:p-8">
-  {/* Render Bento Cards Here */}
-</div>
-```
-
----
-
-## 5. Bookmark Link Rows & Micro-interactions
-
-List items need to feel like tactile native UI rows (Raycast-inspired). Hover states employ subtle scaling and distinct background contrast shifts with perfect favicon alignments.
-
-```jsx
-export const BookmarkItem = ({ title, url, favicon }) => (
-  <a 
-    href={url}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="group flex items-center justify-between p-3 -mx-3 rounded-xl transition-all duration-200 hover:scale-[1.01] hover:bg-white/[0.06] active:scale-[0.99] cursor-pointer"
-  >
-    <div className="flex items-center gap-4 overflow-hidden">
-      <div className="w-8 h-8 rounded-md bg-zinc-800/80 border border-white/10 flex items-center justify-center shrink-0 overflow-hidden shadow-inner backdrop-blur-md">
-        <img src={favicon} alt={title} className="w-5 h-5 object-cover" loading="lazy" />
-      </div>
-      <div className="flex flex-col truncate">
-        <span className="text-sm font-medium text-zinc-200 group-hover:text-white transition-colors truncate">
-          {title}
-        </span>
-        <span className="text-xs text-zinc-500 font-mono truncate max-w-[200px] sm:max-w-[300px]">
-          {url.replace(/(^\w+:|^)\/\//, '')}
-        </span>
-      </div>
-    </div>
-    
-    {/* Quick Action Button (Reveals on hover) */}
-    <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
-      <button className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 transition-colors">
-        <svg className="w-4 h-4" /* Copy / External Link Icon */ />
-      </button>
-    </div>
-  </a>
-);
-```
-
----
-
-## 6. Modals, Overlays & Command Palette
-
-For command palettes and dialogs, achieving the perfect "dark glass" is crucial to prevent the UI from feeling muddy. 
-
-### 6.1 Modal Container & Dark Glass Backdrop
-Implementing a Raycast/Shadcn-style floating palette with Framer Motion and focused input ring borders.
-
-```jsx
-import { motion, AnimatePresence } from "framer-motion";
-
-export const CommandPaletteOverlay = ({ isOpen, onClose, children }) => (
-  <AnimatePresence>
-    {isOpen && (
-      <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] sm:pt-[20vh] px-4">
-        {/* Backdrop Blur - Dark Glass Tint */}
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 backdrop-blur-2xl bg-black/60 z-[-1]"
-        />
-        
-        {/* Modal Surface with Standardized Padding */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 10 }}
-          transition={{ type: "spring", bounce: 0, duration: 0.3 }}
-          className="w-full max-w-2xl overflow-hidden rounded-2xl bg-[#0c120e]/90 backdrop-blur-3xl border border-white/15 shadow-2xl ring-1 ring-white/5 flex flex-col focus-within:ring-white/20 transition-shadow"
-        >
-          {/* Focused Input Header */}
-          <div className="p-8 sm:p-10 border-b border-white/10 flex items-center gap-3">
-            <svg className="w-5 h-5 text-zinc-400" /* Search Icon */ />
-            <input 
-              type="text"
-              autoFocus
-              placeholder="Search bookmarks, boards, or commands..."
-              className="flex-1 bg-transparent text-white placeholder-zinc-500 outline-none text-base font-medium"
-            />
-          </div>
-          
-          {/* Content Area */}
-          <div className="p-8 sm:p-10 max-h-[50vh] overflow-y-auto">
-            {children}
-          </div>
-
-          {/* Floating Footer Bar */}
-          <div className="px-8 sm:px-10 py-4 border-t border-white/10 bg-black/20 text-xs flex justify-between items-center text-zinc-500 font-mono">
-            <span>VESPER COMMAND</span>
-            <span className="flex items-center gap-2">
-              <kbd className="px-1.5 py-0.5 rounded-md bg-white/10 border border-white/10 text-zinc-300">esc</kbd> to close
-            </span>
-          </div>
-        </motion.div>
-      </div>
-    )}
-  </AnimatePresence>
-);
-```
-
----
-
-## 7. Implementation Architecture Checklist
-
-- [ ] **CSS/Tailwind v4 Setup**: Initialize native CSS variables, `backdrop-blur-xl`, and `backdrop-blur-2xl`. 
-- [ ] **Typography Overhaul**: Integrate `bg-gradient-to-r from-white via-neutral-200 to-neutral-400 bg-clip-text text-transparent` on all primary hero headings.
-- [ ] **Motion Interactivity**: Deploy Framer Motion for modal `AnimatePresence` entries, bento hover scales (`hover:-translate-y-0.5`), and row item `hover:scale-[1.01]`.
-- [ ] **Glass Layers**: Audit z-indexes to ensure modals sit correctly above bento grids utilizing `bg-[#0c120e]/80` and `bg-black/60` dark tint backgrounds.
-- [ ] **Spotlights & Ambient Lighting**: Attach React Refs for radial gradients on Bento Cards (Aceternity style) and inject blur nodes (`blur-[120px]`) behind key sections.
+</details>

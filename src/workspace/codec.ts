@@ -1,0 +1,244 @@
+import { accentAt, defaultPreferences, domain, isBoardColor, isColumn, normalizeUrl, uid } from './model.ts'
+import type { Board, Bookmark, Page, Preferences, Workspace } from './model.ts'
+
+const format = 'vesper-full-workspace-backup'
+const lumiList = 'lumilist-bookmark-portability'
+type Row = Record<string, unknown>
+
+export function encodeWorkspace(workspace: Workspace): string {
+  return JSON.stringify({ exportType: format, exportVersion: 3, ...workspace })
+}
+
+function check(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message)
+}
+
+function isRow(value: unknown): value is Row {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function rows(value: unknown, label: string): Row[] {
+  check(Array.isArray(value) && value.every(isRow), 'Invalid ' + label + ' in this workspace.')
+  return value
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function required(value: unknown, label: string): string {
+  const result = text(value)
+  check(result, 'Missing ' + label + ' in this workspace.')
+  return result
+}
+
+function choice<T extends string>(value: unknown, values: readonly T[]): T | undefined {
+  return values.find(option => option === value)
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(n, max))
+}
+
+function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
+  if (fallback && raw == null) return { ...fallback }
+  check(isRow(raw), 'Invalid workspace preferences.')
+  const glassMode = choice(raw.glassMode, ['crystal', 'frosted', 'solid'])
+  const brightnessMode = choice(raw.brightnessMode, ['dim', 'normal', 'luminous'])
+  if (fallback) {
+    return {
+      ...fallback,
+      glassMode: glassMode ?? fallback.glassMode,
+      brightnessMode: brightnessMode ?? fallback.brightnessMode,
+    }
+  }
+
+  const view = choice(raw.view, ['grid', 'list'])
+  const clock = choice(raw.clock, ['12h', '24h', 'hidden'])
+  const { blur, opacity, privacy, remoteIcons } = raw
+  const wallpaper =
+    choice(raw.wallpaper, ['dusk', 'night', 'ocean', 'plain']) ??
+    (/^https:\/\//i.test(text(raw.wallpaper)) && normalizeUrl(text(raw.wallpaper)))
+  check(
+    glassMode &&
+      brightnessMode &&
+      view &&
+      clock &&
+      wallpaper &&
+      typeof blur === 'number' &&
+      Number.isFinite(blur) &&
+      typeof opacity === 'number' &&
+      Number.isFinite(opacity) &&
+      typeof privacy === 'boolean' &&
+      typeof remoteIcons === 'boolean',
+    'Invalid workspace preferences.',
+  )
+  return {
+    glassMode,
+    brightnessMode,
+    view,
+    clock,
+    wallpaper,
+    privacy,
+    remoteIcons,
+    blur: clamp(blur, 0, 32),
+    opacity: clamp(opacity, 10, 100),
+  }
+}
+
+// Keep duplicate URLs. Only identifiers must be unique, even across pages.
+function identifiers() {
+  const used = new Set<string>()
+  return (input?: unknown) => {
+    let id = text(input)
+    while (!id || used.has(id)) id = uid()
+    used.add(id)
+    return id
+  }
+}
+
+function readLink(raw: Row, id: string, legacy = false): Bookmark {
+  const address = text(raw.url)
+  const normalized = normalizeUrl(address)
+  check(
+    normalized && (legacy || /^https?:\/\//i.test(address)),
+    'A bookmark has an invalid address. Use HTTP or HTTPS links.',
+  )
+  const url = legacy ? normalized : address
+  const title = legacy ? text(raw.title) || domain(url) : required(raw.title, 'bookmark title')
+  const link: Bookmark = { id, url, title }
+  for (const key of ['description', 'icon', 'category', 'createdAt', 'updatedAt'] as const) {
+    const value = raw[key]
+    if (typeof value === 'string') link[key] = value
+    else check(legacy || value === undefined, 'Invalid bookmark ' + key + '.')
+  }
+  return link
+}
+
+function readV3(raw: Row): Workspace {
+  const id = identifiers()
+  const input = rows(raw.pages, 'pages')
+  const pages = input.map((page): Page => ({
+    id: id(page.id),
+    name: required(page.name, 'page name'),
+    icon: required(page.icon, 'page icon'),
+    boards: rows(page.boards, 'boards').map((board): Board => {
+      const { column, color } = board
+      check(isColumn(column), 'A board has an invalid column.')
+      check(isBoardColor(color), 'A board has an invalid color.')
+      return {
+        id: id(board.id),
+        name: required(board.name, 'board name'),
+        icon: required(board.icon, 'board icon'),
+        column,
+        color,
+        links: rows(board.links, 'bookmarks').map(link => readLink(link, id(link.id))),
+      }
+    }),
+  }))
+  const selected = pages[input.findIndex(page => page.id === raw.activePageId)]
+  check(selected && text(raw.activePageId), 'The active page is missing from this workspace.')
+  return { pages, activePageId: selected.id, preferences: readPreferences(raw.preferences) }
+}
+
+function order(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+function readLegacy(raw: Row, preferences: Preferences): Workspace {
+  const lumi = raw.exportType === lumiList
+  const oldBackup = !lumi && raw.importedBookmarks !== undefined
+  const source = oldBackup ? raw.importedBookmarks : raw.bookmarks
+  // Portability archives can contain placeholders alongside active bookmarks.
+  const records = lumi && Array.isArray(source) ? source.filter(isRow) : rows(source, 'bookmarks')
+  const links = records.filter(row =>
+    lumi ? row.status === 'active' && !!text(row.url) : row.status !== 'deleted' && row.status !== 'trashed',
+  )
+  check(!lumi || links.length, 'No active bookmarks were found in this LumiList file.')
+  links.sort(
+    (a, b) =>
+      order(a.pageOrder) - order(b.pageOrder) ||
+      order(a.boardColumnIndex) - order(b.boardColumnIndex) ||
+      order(a.boardOrder) - order(b.boardOrder) ||
+      order(a.bookmarkOrder) - order(b.bookmarkOrder),
+  )
+
+  const id = identifiers()
+  const pages = new Map<string, { page: Page; index: Map<string, Board> }>()
+  const boardOrder = new Map<Board, number>()
+
+  function getPage(input: unknown) {
+    const name = text(input) || 'Home'
+    const key = name.toUpperCase()
+    let entry = pages.get(key)
+    if (!entry) {
+      entry = {
+        page: {
+          id: id(),
+          name: name === 'HOME' ? 'Home' : name,
+          icon: key === 'HOME' ? 'home' : 'folder',
+          boards: [],
+        },
+        index: new Map(),
+      }
+      pages.set(key, entry)
+    }
+    return entry
+  }
+
+  // Older formats duplicate placement on links. Explicit board metadata wins
+  // because moving a board didn't always update its individual bookmarks.
+  function getBoard(row: Row, metadata: boolean): Board {
+    const { page, index } = getPage(row.pageName)
+    const name = metadata ? required(row.name, 'board name') : text(row.boardName) || 'General'
+    const key = name.toUpperCase()
+    const color = text(metadata ? row.accentHex : row.boardAccentHex)
+    const column = metadata ? row.columnIndex : row.boardColumnIndex
+    let board = index.get(key)
+    if (!board) {
+      board = {
+        id: id(),
+        name,
+        icon: 'folder',
+        links: [],
+        column: 0,
+        color: accentAt(boardOrder.size),
+      }
+      index.set(key, board)
+      page.boards.push(board)
+    }
+    if (isBoardColor(color)) board.color = color
+    if (!metadata && boardOrder.has(board)) return board
+    if (column != null) board.column = clamp(Math.floor(order(column)), 0, 3)
+    boardOrder.set(board, order(row.boardOrder ?? boardOrder.get(board)))
+    return board
+  }
+
+  for (const row of links) getBoard(row, false).links.push(readLink(row, id(row.id), true))
+  const meta = oldBackup ? raw.importedBoardsMeta : raw.customBoardsMeta
+  if (!lumi && meta !== undefined) {
+    for (const row of rows(meta, 'board metadata')) getBoard(row, true)
+  }
+  const first = pages.values().next().value ?? getPage('Home')
+  const result = Array.from(pages.values(), ({ page }) => {
+    page.boards.sort((a, b) => a.column - b.column || order(boardOrder.get(a)) - order(boardOrder.get(b)))
+    return page
+  })
+  return {
+    pages: result,
+    activePageId: first.page.id,
+    preferences: readPreferences(oldBackup ? raw.importedPreferences : undefined, preferences),
+  }
+}
+
+export function decodeWorkspace(raw: unknown, preferences = defaultPreferences): Workspace {
+  check(isRow(raw), 'Choose a Vesper backup or a LumiList JSON export.')
+  if (raw.exportType === format && raw.exportVersion === 3) return readV3(raw)
+  check(
+    raw.exportType === lumiList ||
+      ((raw.exportType === undefined || raw.exportType === format) &&
+        (raw.exportVersion === undefined || raw.exportVersion === 1 || raw.exportVersion === 2)),
+    'Unsupported backup format or version.',
+  )
+  return readLegacy(raw, preferences)
+}

@@ -1,5 +1,21 @@
-# Logs
-logs
+# Dependencies, builds and caches
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.vite-temp/
+.cache/
+.vercel/
+*.tsbuildinfo
+.eslintcache
+
+# Local environment and logs
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,21 +23,32 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Local bookmark exports (privacy)
+# Private bookmark exports
 lumilist-bookmark-data-*.json
+vesper-backup-*.json
 
-# Editor directories and files
+# Test output
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Separate local Next.js project
+/homepage/
+
+# Editors, temporary files and OS metadata
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
+Thumbs.db
+desktop.ini
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*.tmp
+*.bak
+*~

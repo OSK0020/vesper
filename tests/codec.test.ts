@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { decodeWorkspace, encodeWorkspace } from '../src/workspace/codec.ts'
+import { defaultPreferences, type Workspace } from '../src/workspace/model.ts'
+import { loadWorkspace, saveWorkspace, storageKey } from '../src/workspace/storage.ts'
+import { boardAt, pageAt } from './fixtures.ts'
+
+const seed: Workspace = {
+  activePageId: 'p2',
+  pages: [
+    { id: 'p1', name: 'Home', icon: 'home', boards: [] },
+    {
+      id: 'p2',
+      name: 'Study',
+      icon: 'book',
+      boards: [
+        { id: 'b1', name: 'Courses', icon: 'folder', color: '#113355', column: 2, links: [] },
+        {
+          id: 'b2',
+          name: 'Reading',
+          icon: 'book',
+          color: '#22AA77',
+          column: 3,
+          links: [
+            {
+              id: 'l1',
+              title: 'Library',
+              url: 'https://example.org/',
+              description: 'For later',
+              icon: 'book',
+              category: 'Research',
+              createdAt: '2026-09-19',
+              updatedAt: '2026-11-19',
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  preferences: {
+    ...defaultPreferences,
+    privacy: true,
+    clock: 'hidden',
+    view: 'list',
+    remoteIcons: true,
+    wallpaper: 'https://example.org/landscape.png',
+    blur: 4,
+    opacity: 70,
+  },
+}
+
+function backupOf(workspace: Workspace): unknown {
+  return JSON.parse(encodeWorkspace(workspace))
+}
+
+test('a full backup keeps link metadata, empty pages, empty boards and preferences', () => {
+  assert.deepEqual(decodeWorkspace(backupOf(seed)), seed)
+})
+
+test('v3 repairs colliding identifiers without deleting links or losing the active page', () => {
+  const copy = structuredClone(seed)
+  const board = boardAt(copy, 1, 1)
+  board.id = 'p2'
+  const [original] = board.links
+  assert.ok(original)
+  board.links.push({ ...original })
+  const restored = decodeWorkspace(backupOf(copy))
+  const page = pageAt(restored, 1)
+  const { id, links } = boardAt(restored, 1, 1)
+  assert.equal(restored.activePageId, page.id)
+  assert.equal(links.length, 2)
+  assert.equal(new Set([id, page.id, ...links.map(link => link.id)]).size, 4)
+})
+
+test('invalid inputs cannot silently become an empty workspace', () => {
+  const backup = backupOf(seed)
+  assert.ok(backup && typeof backup === 'object' && !Array.isArray(backup))
+  const board = boardAt(seed, 1, 1)
+  const page = pageAt(seed, 1)
+  for (const input of [
+    null,
+    {},
+    [],
+    { bookmarks: [null] },
+    { bookmarks: [{ url: 'javascript:alert(1)' }] },
+    { importedBookmarks: [], importedBoardsMeta: [{ column: 2 }] },
+    { exportType: 'lumilist-bookmark-portability', bookmarks: [{ status: 'deleted' }] },
+    { ...backup, exportVersion: 4, bookmarks: [] },
+    { ...backup, pages: [] },
+    { ...backup, activePageId: 'missing' },
+    { ...backup, preferences: { ...seed.preferences, wallpaper: 'http://example.org/' } },
+    { ...backup, preferences: { ...seed.preferences, remoteIcons: 'false' } },
+    { ...backup, pages: [{ ...page, boards: [{ ...board, column: 4 }] }] },
+    { ...backup, pages: [{ ...page, boards: [{ ...board, color: 'red' }] }] },
+    { ...backup, pages: [{ ...page, boards: [{ ...board, links: [{ url: 'https://example.org' }] }] }] },
+  ])
+    assert.throws(() => decodeWorkspace(input))
+})
+
+test('LumiList imports active rows in page, column, board, then link order', () => {
+  const active = { status: 'active', url: 'https://example.org/', pageName: 'Notes', pageOrder: 1 }
+  const result = decodeWorkspace(
+    {
+      exportType: 'lumilist-bookmark-portability',
+      bookmarks: [
+        { ...active, pageName: 'Work', pageOrder: 2 },
+        { ...active, boardName: 'Later', boardColumnIndex: 2 },
+        { ...active, boardName: 'Read', boardOrder: 3 },
+        { ...active, boardName: 'Daily', bookmarkOrder: 2, title: 'Second', boardAccentHex: '#dA4590' },
+        { ...active, boardName: 'Daily', bookmarkOrder: 1, title: 'First' },
+        null,
+        { ...active, url: ' ' },
+        { ...active, status: 'trashed' },
+        { ...active, status: 'deleted' },
+        { ...active, status: undefined },
+      ],
+    },
+    seed.preferences,
+  )
+  assert.deepEqual(result.preferences, seed.preferences)
+  assert.deepEqual(
+    result.pages.map(page => page.name),
+    ['Notes', 'Work'],
+  )
+  const boards = pageAt(result).boards
+  assert.deepEqual(
+    boards.map(board => board.name),
+    ['Daily', 'Read', 'Later'],
+  )
+  const daily = boardAt(result)
+  assert.equal(daily.color, '#dA4590')
+  assert.deepEqual(
+    daily.links.map(link => link.title),
+    ['First', 'Second'],
+  )
+})
+
+test('old Vesper backups preserve duplicate URLs, page-scoped boards and style overrides', () => {
+  const link = { id: 'same', url: 'example.com', boardName: 'Media' }
+  const workspace = decodeWorkspace(
+    {
+      importedBookmarks: [link, { ...link, pageName: 'school' }, { ...link, status: 'trashed' }],
+      importedBoardsMeta: [
+        { name: 'MEDIA', pageName: 'HOME', accentHex: '#ff0000' },
+        { name: 'Media', pageName: 'School', accentHex: '#0000ff', columnIndex: 12 },
+      ],
+      importedPreferences: { glassMode: 'solid', brightnessMode: 'dim' },
+    },
+    seed.preferences,
+  )
+  assert.deepEqual(workspace.preferences, { ...seed.preferences, glassMode: 'solid', brightnessMode: 'dim' })
+  const home = boardAt(workspace)
+  const school = boardAt(workspace, 1)
+  assert.equal(home.color, '#ff0000')
+  assert.equal(school.color, '#0000ff')
+  assert.equal(school.column, 3)
+  assert.equal(home.links.length, 1)
+  const [homeLink] = home.links
+  const [schoolLink] = school.links
+  assert.ok(homeLink && schoolLink)
+  assert.notEqual(homeLink.id, schoolLink.id)
+  assert.equal(homeLink.title, 'example.com')
+  assert.equal(homeLink.url, 'https://example.com/')
+})
+
+test('v2 imports metadata-only pages, even when no bookmarks remain', () => {
+  const { pages } = decodeWorkspace({
+    exportType: 'vesper-full-workspace-backup',
+    exportVersion: 2,
+    bookmarks: [],
+    customBoardsMeta: [
+      { name: 'Reading', pageName: 'HOME' },
+      { name: 'Reading', pageName: 'Work' },
+    ],
+  })
+  assert.deepEqual(
+    pages.map(page => [page.name, page.boards.length]),
+    [
+      ['Home', 1],
+      ['Work', 1],
+    ],
+  )
+})
+
+test('storage migration never writes on read and preserves empty data and legacy keys', t => {
+  const storage = new Map<string, string>()
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    },
+  })
+  assert.deepEqual(loadWorkspace(seed), { workspace: seed })
+  storage.set('vesper_bookmarks_data', '[]')
+  storage.set('vesper_glass_mode', 'solid')
+  const { workspace } = loadWorkspace(seed)
+  assert.equal(workspace.preferences.glassMode, 'solid')
+  assert.equal(pageAt(workspace).boards.length, 0)
+  assert.equal(storage.size, 2)
+  saveWorkspace(workspace)
+  assert.equal(storage.size, 3)
+  assert.equal(storage.get('vesper_bookmarks_data'), '[]')
+  assert.deepEqual(loadWorkspace(seed), { workspace })
+
+  storage.set(storageKey, '{')
+  assert.ok(loadWorkspace(seed).error)
+  assert.equal(storage.get(storageKey), '{')
+  Object.defineProperty(globalThis, 'localStorage', {
+    get() {
+      throw new Error('Disabled')
+    },
+  })
+  assert.ok(loadWorkspace(seed).error)
+  assert.throws(() => saveWorkspace(seed), /Disabled/)
+})

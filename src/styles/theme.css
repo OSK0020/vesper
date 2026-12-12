@@ -1,0 +1,90 @@
+@plugin "daisyui" {
+  themes: false;
+  include: button, card, modal, input, textarea, select, kbd, loading, toggle, range;
+  logs: false;
+}
+
+@plugin "daisyui/theme" {
+  name: 'vesper';
+  default: true;
+  color-scheme: dark;
+  --color-base-100: #1a1b32;
+  --color-base-200: #141527;
+  --color-base-300: #101123;
+  --color-base-content: #f7f6ff;
+  --color-primary: #c4b2ff;
+  --color-primary-content: #231939;
+  --color-secondary: #f0aace;
+  --color-secondary-content: #250f24;
+  --color-accent: #93e6d6;
+  --color-accent-content: #122019;
+  --color-neutral: #34354d;
+  --color-neutral-content: #f7f6ff;
+  --color-info: #a5c7fa;
+  --color-info-content: #101222;
+  --color-success: #86e7c1;
+  --color-success-content: #141a1d;
+  --color-warning: #ffdaa5;
+  --color-warning-content: #231710;
+  --color-error: #ff99aa;
+  --color-error-content: #270f16;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.65rem;
+  --radius-box: 1.125rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@font-face {
+  font-family: 'Inter Variable';
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@theme static {
+  --font-sans: 'Inter Variable', 'Segoe UI', sans-serif;
+  --color-floor: #090b1b;
+  --color-line: rgb(225 228 255 / 0.13);
+  --color-subtle: rgb(228 229 255 / 0.07);
+  --color-muted: #b8bad3;
+  --color-bright: #f3f3ff;
+  --color-faint: rgb(240 236 255 / 0.14);
+  --color-shine: rgb(250 247 255 / 0.22);
+
+  --text-clock: clamp(4.875rem, 6.6vw, 6.125rem);
+  --text-clock--line-height: 1.04;
+  --text-clock--letter-spacing: -0.066em;
+  --text-clock--font-weight: 465;
+  --text-section: clamp(1.125rem, 1.42vw + 0.55rem, 1.625rem);
+  --text-section--font-weight: 645;
+  --text-section--letter-spacing: -0.037em;
+  --text-section--line-height: 1.2;
+  --text-board: 1.09375rem;
+  --text-board--font-weight: 625;
+  --text-board--letter-spacing: -0.025em;
+  --text-board--line-height: 1.4;
+  --text-bookmark: 0.90625rem;
+  --text-bookmark--font-weight: 505;
+  --text-bookmark--letter-spacing: -0.012em;
+  --text-bookmark--line-height: 1.5;
+  --text-label: 0.8125rem;
+  --text-label--font-weight: 520;
+  --text-label--line-height: 1.45;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.45;
+
+  --radius-control: 0.75rem;
+  --radius-surface: 1.375rem;
+  --spacing-gutter: clamp(0.875rem, 1.45vw, 1.375rem);
+  --spacing-inset: clamp(1rem, 1.5vw, 1.375rem);
+  --ease-out: cubic-bezier(0.18, 0.8, 0.25, 1);
+  --ease-spring: cubic-bezier(0.2, 1.5, 0.5, 1);
+  --shadow-rim: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --shadow-focus: 0 0 0 3px rgb(181 155 255 / 0.26);
+  --shadow-glass:
+    inset 0 1px 0 #ffffff15, inset 0 -1px 0 #09071b50, 0 2px 4px #08071b24, 0 14px 38px -16px #0303159e;
+}

@@ -1,0 +1,40 @@
+import { decodeWorkspace, encodeWorkspace } from './codec.ts'
+import type { Workspace } from './model.ts'
+
+export const storageKey = 'vesper_workspace_v3'
+
+function parseStoredValue(value: string): unknown {
+  return JSON.parse(value)
+}
+
+export function loadWorkspace(seed: Workspace): { workspace: Workspace; error?: string } {
+  try {
+    const saved = localStorage.getItem(storageKey)
+    if (saved !== null) return { workspace: decodeWorkspace(parseStoredValue(saved)) }
+
+    const links = localStorage.getItem('vesper_bookmarks_data')
+    const boards = localStorage.getItem('vesper_boards_meta')
+    const glassMode = localStorage.getItem('vesper_glass_mode')
+    const brightnessMode = localStorage.getItem('vesper_brightness_mode')
+    if (links === null && boards === null && !glassMode && !brightnessMode) return { workspace: seed }
+
+    const migrated = decodeWorkspace(
+      {
+        importedBookmarks: links === null ? [] : parseStoredValue(links),
+        importedBoardsMeta: boards === null ? [] : parseStoredValue(boards),
+        importedPreferences: { glassMode, brightnessMode },
+      },
+      seed.preferences,
+    )
+    const workspace =
+      links === null && boards === null ? { ...seed, preferences: migrated.preferences } : migrated
+    return { workspace }
+  } catch {
+    // The caller must keep saving disabled so a failed read never overwrites the original.
+    return { workspace: seed, error: 'Could not read your saved workspace. Your browser data is untouched.' }
+  }
+}
+
+export function saveWorkspace(workspace: Workspace): void {
+  localStorage.setItem(storageKey, encodeWorkspace(workspace))
+}
