@@ -1,6 +1,7 @@
 # Dependencies, builds and caches
 node_modules/
 dist/
+dist-extension/
 dist-ssr/
 .vite/
 .vite-temp/

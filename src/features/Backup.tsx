@@ -1,7 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, Download, FileJson, RotateCcw, Upload } from 'lucide-react'
 import { download } from '../ui/download'
-import { decodeWorkspace, encodeWorkspace } from '../workspace/codec'
+import {
+  decodeNetscapeBookmarks,
+  decodeWorkspace,
+  encodeWorkspace,
+  isNetscapeBookmarksHtml,
+} from '../workspace/codec'
 import type { Workspace } from '../workspace/model'
 
 interface BackupProps {
@@ -52,9 +57,19 @@ function Preview({ fileName, next }: { fileName: string; next: Workspace }) {
 export function Backup({ workspace, onRestore, onReset }: BackupProps) {
   const [stage, setStage] = useState<Stage>({ step: 'ready' })
   const fileInput = useRef<HTMLInputElement>(null)
+  const requestId = useRef(0)
+  const mounted = useRef(true)
   const reading = stage.step === 'reading'
 
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
   function exportFile() {
+    requestId.current++
     try {
       const blob = new Blob([encodeWorkspace(workspace)], { type: 'application/json' })
       download(blob, 'vesper-backup-' + new Date().toISOString().slice(0, 10) + '.json')
@@ -68,12 +83,22 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
   }
 
   async function previewFile(file: File) {
+    const id = ++requestId.current
+    if (file.size > 16 * 1024 * 1024) {
+      setStage({ step: 'error', message: 'Choose a backup file up to 16 MB.' })
+      return
+    }
     setStage({ step: 'reading' })
     try {
-      const data: unknown = JSON.parse(await file.text())
-      const next = decodeWorkspace(data, workspace.preferences)
+      const raw = await file.text()
+      const isHtml = /\.html?$/i.test(file.name) || isNetscapeBookmarksHtml(raw)
+      const next = isHtml
+        ? decodeNetscapeBookmarks(raw, workspace.preferences)
+        : decodeWorkspace(JSON.parse(raw) as unknown, workspace.preferences)
+      if (!mounted.current || id !== requestId.current) return
       setStage({ step: 'restore', fileName: file.name, next })
     } catch (error) {
+      if (!mounted.current || id !== requestId.current) return
       const message =
         error instanceof SyntaxError
           ? 'Invalid JSON. Choose a Vesper backup or LumiList export.'
@@ -138,13 +163,15 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
       <div className="flex flex-col gap-3 border-y border-base-content/10 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="font-semibold">Restore from a file</h3>
-          <p className="mt-1 text-xs text-base-content/65">Preview a Vesper or LumiList backup.</p>
+          <p className="mt-1 text-xs text-base-content/65">
+            Preview a Vesper, LumiList or browser HTML backup.
+          </p>
         </div>
         <input
           hidden
           ref={fileInput}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.html,.htm,application/json,text/html"
           aria-label="Import JSON file"
           onChange={event => {
             const file = event.currentTarget.files?.[0]

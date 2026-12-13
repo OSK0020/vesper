@@ -259,3 +259,111 @@ export function decodeWorkspace(raw: unknown, preferences = defaultPreferences):
   )
   return readLegacy(raw, preferences)
 }
+
+function decodeHtmlEntities(input: string): string {
+  return input.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (match, dec, hex, named) => {
+    if (dec) {
+      const code = Number.parseInt(dec, 10)
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
+    }
+    if (hex) {
+      const code = Number.parseInt(hex, 16)
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
+    }
+    const table: Record<string, string> = {
+      amp: '&',
+      lt: '<',
+      gt: '>',
+      quot: '"',
+      apos: "'",
+      nbsp: ' ',
+    }
+    return table[String(named).toLowerCase()] ?? match
+  })
+}
+
+function htmlAttr(tag: string, name: string): string | undefined {
+  const pattern = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i')
+  const match = pattern.exec(tag)
+  const raw = match?.[1] ?? match?.[2] ?? match?.[3]
+  return raw === undefined ? undefined : decodeHtmlEntities(raw).trim()
+}
+
+export function isNetscapeBookmarksHtml(content: string): boolean {
+  const head = content.trimStart().slice(0, 512)
+  return /<!doctype\s+netscape-bookmark-file|<dl\b|<meta[^>]+netscape-bookmark-file/i.test(head)
+}
+
+export function decodeNetscapeBookmarks(html: string, preferences = defaultPreferences): Workspace {
+  check(
+    typeof html === 'string' && isNetscapeBookmarksHtml(html),
+    'Choose a browser bookmarks HTML export (Chrome, Edge, Firefox or Safari).',
+  )
+  const id = identifiers()
+  const folderStack: string[] = []
+  let pendingFolder: string | null = null
+  const boards = new Map<string, Board>()
+  let linkCount = 0
+
+  function boardFor(name: string): Board {
+    const clean = name.trim() || 'Bookmarks'
+    const key = clean.toUpperCase()
+    let board = boards.get(key)
+    if (!board) {
+      const index = boards.size
+      board = {
+        id: id(),
+        name: clean,
+        icon: 'folder',
+        color: accentAt(index),
+        column: index % 3,
+        links: [],
+      }
+      boards.set(key, board)
+    }
+    return board
+  }
+
+  const tokenPattern = /<dl\b[^>]*>|<\/dl\s*>|<h3\b[^>]*>([\s\S]*?)<\/h3\s*>|<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi
+  for (const match of html.matchAll(tokenPattern)) {
+    const token = match[0]
+    if (/^<h3\b/i.test(token)) {
+      const heading = decodeHtmlEntities((match[1] ?? '').replace(/<[^>]*>/g, '')).trim()
+      pendingFolder = heading || null
+    } else if (/^<dl\b/i.test(token)) {
+      if (pendingFolder) {
+        folderStack.push(pendingFolder)
+        pendingFolder = null
+      } else {
+        folderStack.push('')
+      }
+    } else if (/^<\/dl/i.test(token)) {
+      folderStack.pop()
+      pendingFolder = null
+    } else if (/^<a\b/i.test(token)) {
+      const attrs = match[2] ?? ''
+      const href = htmlAttr(attrs, 'href')
+      const url = href && /^https?:\/\//i.test(href) ? normalizeUrl(href) : null
+      if (!url) continue
+      const rawTitle = decodeHtmlEntities((match[3] ?? '').replace(/<[^>]*>/g, '')).trim()
+      const icon = htmlAttr(attrs, 'icon')
+      const folderName = [...folderStack].reverse().find(Boolean) ?? 'Imported Bookmarks'
+      const link: Bookmark = {
+        id: id(),
+        title: rawTitle || domain(url),
+        url,
+      }
+      if (isEmbeddedLogo(icon)) link.icon = icon
+      boardFor(folderName).links.push(link)
+      linkCount++
+    }
+  }
+
+  check(linkCount > 0, 'No valid HTTP or HTTPS bookmarks were found in this HTML file.')
+  const homeId = id('home')
+  return {
+    activePageId: homeId,
+    preferences: { ...preferences, remoteIcons: false },
+    pages: [{ id: homeId, name: 'Home', icon: 'home', boards: Array.from(boards.values()) }],
+  }
+}

@@ -27,5 +27,5 @@
     "types": ["node", "vite/client"],
     "esModuleInterop": true
   },
-  "include": ["src/main.tsx", "src/**/*.d.ts", "tests", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts"]
 }

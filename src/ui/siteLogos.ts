@@ -14,12 +14,28 @@ const brands = new Map(
 const aliases = new Map([
   ['translate.google.co.il', 'translate.google.com'],
   ['google.co.il', 'google.com'],
+  ['deepmind.google', 'gemini.google.com'],
+  ['cloud.google.com', 'google.com'],
+  ['firebase.google.com', 'google.com'],
+  ['colab.research.google.com', 'google.com'],
   ['gmail.com', 'mail.google.com'],
   ['youtu.be', 'youtube.com'],
   ['spotify.com', 'open.spotify.com'],
   ['twitter.com', 'x.com'],
+  ['x.ai', 'grok.com'],
   ['notion.com', 'notion.so'],
   ['chat.openai.com', 'chatgpt.com'],
+  ['openai.com', 'chatgpt.com'],
+  ['anthropic.com', 'claude.ai'],
+  ['figma.site', 'figma.com'],
+  ['vercel.app', 'vercel.com'],
+  ['github.io', 'github.com'],
+  ['luma.ai', 'lumalabs.ai'],
+  ['suno.ai', 'suno.com'],
+  ['v0.app', 'v0.dev'],
+  ['discord.gg', 'discord.com'],
+  ['wa.me', 'whatsapp.com'],
+  ['t.me', 'telegram.org'],
   ['vengeanceui.com', 'vengenceui.com'],
 ])
 
@@ -41,7 +57,9 @@ export function localLogo(host: string, url: string) {
 }
 
 // Adjust only the bundled artwork. A custom upload for the same site keeps its own colors.
-const darkMarks = new Set(['vibeui.dev', 'radix-ui.com', 'nextui.org'].map(host => brands.get(host)))
+const darkMarks = new Set(
+  ['vibeui.dev', 'radix-ui.com', 'nextui.org', 'lumalabs.ai'].map(host => brands.get(host)),
+)
 
 export function logoClass(src: string) {
   if (darkMarks.has(src)) return 'site-icon invert'

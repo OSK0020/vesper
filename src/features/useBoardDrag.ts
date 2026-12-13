@@ -1,10 +1,18 @@
-import { useState, type DragEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { moveBoard, moveLink } from '../workspace/operations'
 import type { Board, Workspace } from '../workspace/model'
 import type { Dashboard } from '../workspace/useDashboard'
 
 type Source = { id: string; boardId: string; kind: 'link' | 'board'; origin: Workspace }
 type Destination = { boardId: string; before: string | undefined }
+
+export interface BoardDragHandlers {
+  onDragStart: (board: Board, event: DragEvent) => void
+  onDragOver: (board: Board, event: DragEvent) => void
+  onDragLeave: (event: DragEvent) => void
+  onDragEnd: () => void
+  onDrop: (board: Board, event: DragEvent) => void
+}
 
 function lowerHalf(event: DragEvent, node: Element) {
   const bounds = node.getBoundingClientRect()
@@ -18,33 +26,44 @@ export function useBoardDrag(
   const [source, setSource] = useState<Source | null>(null)
   const [over, setOver] = useState<Destination | null>(null)
 
-  function end() {
-    setSource(null)
-    setOver(null)
-  }
-
-  function target(event: DragEvent, board: Board) {
-    if (source?.kind === 'link') {
-      const row = event.target instanceof Element && event.target.closest<HTMLElement>('[data-link]')
-      if (!row) return undefined
-      return lowerHalf(event, row)
-        ? (row.nextElementSibling?.getAttribute('data-link') ?? undefined)
-        : row.dataset.link
+  const boardsByColumn = useMemo(() => {
+    const columns = new Map<number, Board[]>()
+    for (const board of page.boards) {
+      const list = columns.get(board.column)
+      if (list) list.push(board)
+      else columns.set(board.column, [board])
     }
-    if (!lowerHalf(event, event.currentTarget)) return board.id
-    const siblings = page.boards.filter(item => item.column === board.column)
-    return siblings[siblings.findIndex(item => item.id === board.id) + 1]?.id
-  }
+    return columns
+  }, [page.boards])
 
-  function zone(board: Board) {
-    const hovered = over?.boardId === board.id
-    const linkTarget = hovered && source?.kind === 'link'
-    const boardTarget = hovered && source?.kind === 'board' && source.id !== board.id
+  const latest = useRef({ workspace, source, over, commit, capture, boardsByColumn })
+  useLayoutEffect(() => {
+    latest.current = { workspace, source, over, commit, capture, boardsByColumn }
+  }, [workspace, source, over, commit, capture, boardsByColumn])
+
+  const handlers = useMemo<BoardDragHandlers>(() => {
+    function end() {
+      latest.current.source = null
+      latest.current.over = null
+      setSource(null)
+      setOver(null)
+    }
+
+    function target(event: DragEvent, board: Board, currentSource: Source) {
+      if (currentSource.kind === 'link') {
+        const row = event.target instanceof Element && event.target.closest<HTMLElement>('[data-link]')
+        if (!row) return undefined
+        return lowerHalf(event, row)
+          ? (row.nextElementSibling?.getAttribute('data-link') ?? undefined)
+          : row.dataset.link
+      }
+      if (!lowerHalf(event, event.currentTarget)) return board.id
+      const siblings = latest.current.boardsByColumn.get(board.column) ?? []
+      return siblings[siblings.findIndex(item => item.id === board.id) + 1]?.id
+    }
+
     return {
-      'data-moving': source?.kind === 'board' && source.id === board.id,
-      'data-target': linkTarget,
-      'data-drop': boardTarget ? (over.before === board.id ? 'before' : 'after') : undefined,
-      onDragStart(event: DragEvent) {
+      onDragStart(board, event) {
         // Delegate to the board so link rows do not need new handlers as drag targets change.
         if (!(event.target instanceof Element)) return
         const link = event.target.closest<HTMLElement>('[data-link]')?.dataset.link
@@ -52,42 +71,70 @@ export function useBoardDrag(
         const id = link ?? board.id
         event.dataTransfer.effectAllowed = 'move'
         event.dataTransfer.setData('application/x-vesper', id)
-        setSource({ kind: link ? 'link' : 'board', id, boardId: board.id, origin: workspace })
+        const nextSource: Source = {
+          kind: link ? 'link' : 'board',
+          id,
+          boardId: board.id,
+          origin: latest.current.workspace,
+        }
+        latest.current.source = nextSource
+        setSource(nextSource)
       },
-      onDragOver(event: DragEvent) {
-        if (!source || source.origin !== workspace) return
+      onDragOver(board, event) {
+        const { source: currentSource, over: currentOver, workspace: currentWorkspace } = latest.current
+        if (!currentSource || currentSource.origin !== currentWorkspace) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
-        const before = target(event, board)
-        if (!hovered || before !== over.before) setOver({ boardId: board.id, before })
+        const before = target(event, board, currentSource)
+        const hovered = currentOver?.boardId === board.id
+        if (!hovered || before !== currentOver.before) {
+          const nextOver: Destination = { boardId: board.id, before }
+          latest.current.over = nextOver
+          setOver(nextOver)
+        }
       },
-      onDragLeave(event: DragEvent) {
-        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)))
-          setOver(null)
+      onDragLeave(event) {
+        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+          latest.current.over = null
+          setOver(current => (current ? null : current))
+        }
       },
       onDragEnd: end,
-      onDrop(event: DragEvent) {
-        if (!source) return
+      onDrop(board, event) {
+        const {
+          source: currentSource,
+          workspace: currentWorkspace,
+          commit: save,
+          capture: snap,
+        } = latest.current
+        if (!currentSource) return
         event.preventDefault()
+        const before = target(event, board, currentSource)
         end()
-        if (source.origin !== workspace) return
-        const before = target(event, board)
-        if (source.kind === 'link') {
-          if (before === source.id) return
-          capture('link')
-          commit(moveLink(workspace, source.id, board.id, before), 'Link moved')
-        } else if (source.id !== board.id) {
-          capture('board')
-          commit(moveBoard(workspace, source.id, board.column, before), 'Board moved')
+        if (currentSource.origin !== currentWorkspace) return
+        if (currentSource.kind === 'link') {
+          if (before === currentSource.id) return
+          snap('link')
+          save(moveLink(currentWorkspace, currentSource.id, board.id, before), 'Link moved')
+        } else if (currentSource.id !== board.id) {
+          snap('board')
+          save(moveBoard(currentWorkspace, currentSource.id, board.column, before), 'Board moved')
         }
       },
     }
+  }, [])
+
+  function boardDropFor(boardId: string): 'before' | 'after' | undefined {
+    if (source?.kind !== 'board' || source.id === boardId || over?.boardId !== boardId) return undefined
+    return over.before === boardId ? 'before' : 'after'
   }
 
   return {
-    zone,
+    handlers,
     dragging: !!source,
+    movingBoardId: source?.kind === 'board' ? source.id : undefined,
     movingLink: source?.kind === 'link' ? source : undefined,
     linkTarget: source?.kind === 'link' ? over : undefined,
+    boardDropFor,
   }
 }

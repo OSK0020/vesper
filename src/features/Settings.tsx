@@ -3,6 +3,7 @@ import {
   Check,
   ChevronRight,
   Command,
+  Compass,
   Database,
   FilePenLine,
   ImagePlus,
@@ -286,6 +287,11 @@ export function Settings({
         <button onClick={() => open({ kind: 'share' })}>
           <Share2 />
           Share card
+          <ChevronRight />
+        </button>
+        <button onClick={() => open({ kind: 'guide' })}>
+          <Compass />
+          Quick guide
           <ChevronRight />
         </button>
       </div>

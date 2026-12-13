@@ -1,17 +1,26 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
+  ArrowDownAZ,
   ArrowUpRight,
+  BookmarkPlus,
+  Compass,
   Database,
   Eye,
   FilePlus,
   LayoutGrid,
+  List,
   Plus,
+  Redo2,
   Search,
   SearchX,
   Settings,
   Share2,
+  Sparkles,
+  Undo2,
   X,
 } from 'lucide-react'
+import { buildBookmarklet } from '../workspace/capture'
+import { dedupePageLinks, sortPageLinks } from '../workspace/operations'
 import { matchesLink } from '../workspace/search'
 import { SymbolIcon } from '../ui/Icons'
 import { SiteIcon } from '../ui/SiteIcon'
@@ -25,9 +34,21 @@ interface Command {
   link?: boolean
 }
 
-function matches(dashboard: Dashboard, text: string) {
-  const { workspace, preferences, open, update, selectPage, close } = dashboard
+type CommandActions = Pick<
+  Dashboard,
+  'open' | 'update' | 'selectPage' | 'close' | 'commit' | 'notify' | 'undo' | 'redo'
+>
+
+function matches(
+  workspace: Dashboard['workspace'],
+  pageId: string,
+  preferences: Dashboard['preferences'],
+  history: { canUndo: boolean; canRedo: boolean },
+  { open, update, selectPage, close, commit, notify, undo, redo }: CommandActions,
+  text: string,
+) {
   const query = text.trim().toLowerCase()
+  const nextView = preferences.view === 'list' ? 'grid' : 'list'
   const actions: Command[] = [
     { label: 'Add link', icon: <Plus />, detail: 'Bookmark', run: () => open({ kind: 'link' }) },
     { label: 'New board', icon: <LayoutGrid />, detail: 'Create', run: () => open({ kind: 'board' }) },
@@ -49,7 +70,82 @@ function matches(dashboard: Dashboard, text: string) {
     },
     { label: 'Share card', icon: <Share2 />, detail: 'Download PNG', run: () => open({ kind: 'share' }) },
     { label: 'Settings', icon: <Settings />, detail: 'Customize', run: () => open({ kind: 'settings' }) },
+    {
+      label: nextView === 'list' ? 'Switch to list view' : 'Switch to grid view',
+      icon: nextView === 'list' ? <List /> : <LayoutGrid />,
+      detail: 'Layout',
+      run: () => {
+        update({ view: nextView })
+        close()
+      },
+    },
+    {
+      label: 'Sort links A–Z',
+      icon: <ArrowDownAZ />,
+      detail: 'Current page',
+      run: () => {
+        const sorted = sortPageLinks(workspace, pageId)
+        if (sorted !== workspace) commit(sorted, 'Sorted links A–Z')
+        else notify({ message: 'Links are already sorted' })
+        close()
+      },
+    },
+    {
+      label: 'Remove duplicate links',
+      icon: <Sparkles />,
+      detail: 'Within boards',
+      run: () => {
+        const { workspace: cleaned, removed } = dedupePageLinks(workspace, pageId)
+        if (removed > 0) {
+          commit(cleaned, `Removed ${removed} duplicate ${removed === 1 ? 'link' : 'links'}`)
+        } else {
+          notify({ message: 'No duplicate links found on this page' })
+        }
+        close()
+      },
+    },
+    {
+      label: 'Copy Quick-Add bookmarklet',
+      icon: <BookmarkPlus />,
+      detail: 'Browser shortcut',
+      run: () => {
+        const code = buildBookmarklet(window.location.origin)
+        void navigator.clipboard
+          ?.writeText(code)
+          .then(() => notify({ message: 'Copied Quick-Add bookmarklet to clipboard' }))
+          .catch(() => notify({ message: 'Could not access clipboard' }))
+        close()
+      },
+    },
+    {
+      label: 'Quick guide',
+      icon: <Compass />,
+      detail: 'Walkthrough (?)',
+      run: () => open({ kind: 'guide' }),
+    },
   ]
+  if (history.canUndo) {
+    actions.push({
+      label: 'Undo last change',
+      icon: <Undo2 />,
+      detail: 'History',
+      run: () => {
+        undo()
+        close()
+      },
+    })
+  }
+  if (history.canRedo) {
+    actions.push({
+      label: 'Redo change',
+      icon: <Redo2 />,
+      detail: 'History',
+      run: () => {
+        redo()
+        close()
+      },
+    })
+  }
   const items = actions.filter(a => (a.label + ' ' + a.detail).toLowerCase().includes(query))
   for (const page of workspace.pages) {
     if (('page ' + page.name).toLowerCase().includes(query))
@@ -128,11 +224,52 @@ const CommandOption = memo(function CommandOption({
 })
 
 export function Commands({ dashboard }: { dashboard: Dashboard }) {
+  const {
+    workspace,
+    page,
+    preferences,
+    canUndo,
+    canRedo,
+    open,
+    update,
+    selectPage,
+    close,
+    commit,
+    notify,
+    undo,
+    redo,
+  } = dashboard
   const [text, setText] = useState(dashboard.query)
   const [selected, setSelected] = useState(0)
   const [navigating, setNavigating] = useState(false)
   const list = useRef<HTMLDivElement>(null)
-  const items = useMemo(() => matches(dashboard, text), [dashboard, text])
+  const items = useMemo(
+    () =>
+      matches(
+        workspace,
+        page.id,
+        preferences,
+        { canUndo, canRedo },
+        { open, update, selectPage, close, commit, notify, undo, redo },
+        text,
+      ),
+    [
+      workspace,
+      page.id,
+      preferences,
+      canUndo,
+      canRedo,
+      open,
+      update,
+      selectPage,
+      close,
+      commit,
+      notify,
+      undo,
+      redo,
+      text,
+    ],
+  )
   const pointTo = useCallback((index: number) => {
     setNavigating(false)
     setSelected(index)
@@ -164,7 +301,10 @@ export function Commands({ dashboard }: { dashboard: Dashboard }) {
           }}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing || !items.length) return
-            if (e.key === 'Enter') items[selected]?.run()
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              items[selected]?.run()
+            }
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault()
               setNavigating(true)

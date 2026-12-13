@@ -45,11 +45,27 @@ test('imported logos work offline in boards, private search and the link editor'
     buffer: Buffer.from(JSON.stringify({ exportType: 'lumilist-bookmark-portability', bookmarks })),
   })
   await page.getByRole('button', { name: 'Restore workspace' }).click()
-  for (const name of hosts) {
-    const link = page.locator('a[href="https://' + name + '/saved"]')
-    await expectLogo(link)
-    await expect(link.locator('img')).toHaveAttribute('src', /^data:image\//)
-  }
+  await expect(page.locator('a[href="https://' + hosts[0] + '/saved"]')).toBeVisible()
+  const logoFailures = await page.evaluate(async expectedHosts => {
+    const failures: string[] = []
+    for (const name of expectedHosts) {
+      const link = document.querySelector<HTMLAnchorElement>(`a[href="https://${name}/saved"]`)
+      const img = link?.querySelector<HTMLImageElement>('img.site-icon')
+      if (!img) {
+        failures.push(`${name}: missing img`)
+        continue
+      }
+      img.scrollIntoView({ block: 'center', behavior: 'instant' })
+      if (!/^data:image\//.test(img.getAttribute('src') ?? '')) {
+        failures.push(`${name}: non-data src`)
+        continue
+      }
+      if (!img.complete) await img.decode().catch(() => undefined)
+      if (!img.complete || img.naturalWidth <= 0) failures.push(`${name}: failed to decode`)
+    }
+    return failures
+  }, hosts)
+  expect(logoFailures).toEqual([])
   const missing = page.getByRole('link', { name: 'missing.invalid' })
   await expect(missing.locator('.site-icon')).toHaveText('M')
 

@@ -86,7 +86,8 @@ export function uid(): string {
 export function normalizeUrl(value: string): string | null {
   const text = value.trim()
   if (!text || /[\p{Cc}\\]/u.test(text)) return null
-  const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(text) && !/^[\w.-]+:\d+(?:[/?#]|$)/.test(text)
+  const hasScheme =
+    /^[a-z][a-z\d+.-]*:/i.test(text) && !/^(?:localhost|[\w-]+(?:\.[\w-]+)+):\d+(?:[/?#]|$)/i.test(text)
   if (hasScheme && !/^https?:\/\//i.test(text)) return null
   try {
     const target = new URL(hasScheme ? text : 'https://' + text)
@@ -106,6 +107,13 @@ export function isEmbeddedLogo(value?: string): value is string {
   )
 }
 
-export function domain(url: string) {
-  return new URL(url).hostname.replace(/^www\./, '')
+const domainCache = new Map<string, string>()
+
+export function domain(url: string): string {
+  const cached = domainCache.get(url)
+  if (cached !== undefined) return cached
+  const host = new URL(url).hostname.replace(/^www\./, '')
+  if (domainCache.size >= 1000) domainCache.clear()
+  domainCache.set(url, host)
+  return host
 }

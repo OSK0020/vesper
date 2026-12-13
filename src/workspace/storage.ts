@@ -2,6 +2,28 @@ import { decodeWorkspace, encodeWorkspace } from './codec.ts'
 import type { Workspace } from './model.ts'
 
 export const storageKey = 'vesper_workspace_v3'
+export const guideSeenKey = 'vesper_guide_seen'
+
+export function shouldShowWelcomeGuide(): boolean {
+  try {
+    return (
+      localStorage.getItem(guideSeenKey) === null &&
+      localStorage.getItem(storageKey) === null &&
+      localStorage.getItem('vesper_bookmarks_data') === null &&
+      localStorage.getItem('vesper_boards_meta') === null
+    )
+  } catch {
+    return false
+  }
+}
+
+export function markGuideSeen(): void {
+  try {
+    localStorage.setItem(guideSeenKey, '1')
+  } catch {
+    // Ignore storage write errors in restricted browsing modes.
+  }
+}
 
 function parseStoredValue(value: string): unknown {
   return JSON.parse(value)

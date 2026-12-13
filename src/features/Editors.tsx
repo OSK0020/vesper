@@ -210,11 +210,11 @@ function LinkFields({
   setReadingLogo: (busy: boolean) => void
   editor: Extract<Editor, { kind: 'link' }>
 }) {
-  const { link, board } = editor
-  const [url, setUrl] = useState(link?.url ?? '')
+  const { link, board, draft } = editor
+  const [url, setUrl] = useState(link?.url ?? draft?.url ?? '')
   const [page, setPage] = useState(dashboard.page)
   const [destination, setDestination] = useState(board?.id ?? page.boards[0]?.id ?? '')
-  const [logo, setLogo] = useState<string>()
+  const [logo, setLogo] = useState<string | undefined>(draft?.icon)
   const preview = normalizeUrl(url)
   // Do not transmit drafts while the user is typing an address.
   const savedHost = link && preview && domain(link.url) === domain(preview)
@@ -257,7 +257,7 @@ function LinkFields({
           name="title"
           className="input"
           placeholder={preview ? domain(preview) : 'Use site name'}
-          defaultValue={link?.title}
+          defaultValue={link?.title ?? draft?.title}
         />
       </label>
       <LocationFields
@@ -297,7 +297,7 @@ function LinkFields({
           rows={2}
           className="textarea"
           name="description"
-          defaultValue={link?.description}
+          defaultValue={link?.description ?? draft?.description}
           placeholder="Optional"
         />
       </label>

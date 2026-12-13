@@ -71,7 +71,13 @@ export function Boards({ dashboard }: { dashboard: Dashboard }) {
                   board={board}
                   open={open}
                   privacy={preferences.privacy}
-                  drag={drag}
+                  dragging={drag.dragging}
+                  boardMoving={drag.movingBoardId === board.id}
+                  isLinkTarget={drag.linkTarget?.boardId === board.id}
+                  boardDrop={drag.boardDropFor(board.id)}
+                  movingLinkId={drag.movingLink?.boardId === board.id ? drag.movingLink.id : undefined}
+                  linkBeforeId={drag.linkTarget?.boardId === board.id ? drag.linkTarget.before : undefined}
+                  dragHandlers={drag.handlers}
                 />
               ))}
             </div>

@@ -18,9 +18,31 @@ export default defineConfig({
       },
     },
   ],
-  build: { copyPublicDir: false },
+  build: {
+    copyPublicDir: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'brand-logos',
+              test: /[\\/]src[\\/](assets[\\/]brands[\\/]|ui[\\/]siteLogos\.ts)/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
-    watch: { ignored: ['**/homepage/**', '**/test-results/**', '**/playwright-report/**'] },
+    watch: {
+      ignored: ['**/homepage/**', '**/test-results/**', '**/playwright-report/**', '**/dist-extension/**'],
+    },
     fs: {
       deny: [
         '.env*',

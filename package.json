@@ -4,13 +4,14 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --config vite.config.ts",
-    "build": "npm run typecheck && vite build --config vite.config.ts",
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "build:extension": "npm run build && node scripts/build-extension.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings src tests vite.config.ts playwright.config.ts",
     "test": "node --test tests/*.test.ts",
     "test:e2e": "npm run build && playwright test",
-    "preview": "vite preview --config vite.config.ts",
+    "preview": "vite preview",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" vite.config.ts playwright.config.ts index.html",
     "verify": "npm run lint && npm test && npm run test:e2e"
   },

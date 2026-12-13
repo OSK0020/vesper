@@ -119,6 +119,8 @@ const Clock = memo(function Clock({ format }: { format: Preferences['clock'] }) 
   )
 })
 
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+
 export function Masthead({
   dashboard,
   input,
@@ -127,7 +129,6 @@ export function Masthead({
   input: RefObject<HTMLInputElement | null>
 }) {
   const { preferences, search, query, open } = dashboard
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   return (
     <section className="masthead text-center" aria-label="Bookmark search">
       {preferences.clock !== 'hidden' && <Clock format={preferences.clock} />}
@@ -173,7 +174,7 @@ export function Masthead({
             aria-label="Open command palette"
             onClick={() => open({ kind: 'commands' })}
           >
-            <kbd className="kbd">{mac ? '⌘' : 'Ctrl'} K</kbd>
+            <kbd className="kbd">{isMac ? '⌘' : 'Ctrl'} K</kbd>
             <Command size={17} aria-hidden="true" />
           </button>
         )}

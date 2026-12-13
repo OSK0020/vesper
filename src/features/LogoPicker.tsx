@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, RotateCcw } from 'lucide-react'
 
 // Keep the stored copy small. It travels with the link in JSON backups.
@@ -35,17 +35,30 @@ interface Props {
 
 export function LogoPicker({ custom, onChange, busy, setBusy }: Props) {
   const input = useRef<HTMLInputElement>(null)
+  const requestId = useRef(0)
+  const mounted = useRef(true)
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
   async function choose(file: File) {
+    const id = ++requestId.current
     setBusy(true)
     setError('')
     try {
-      onChange(await readLogo(file))
+      const encoded = await readLogo(file)
+      if (!mounted.current || id !== requestId.current) return
+      onChange(encoded)
     } catch (err) {
+      if (!mounted.current || id !== requestId.current) return
       setError(err instanceof Error ? err.message : 'Could not use this logo.')
     } finally {
-      setBusy(false)
+      if (mounted.current && id === requestId.current) setBusy(false)
     }
   }
 
@@ -68,6 +81,7 @@ export function LogoPicker({ custom, onChange, busy, setBusy }: Props) {
           type="button"
           disabled={busy}
           onClick={() => {
+            requestId.current++
             setError('')
             onChange('')
           }}

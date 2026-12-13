@@ -200,3 +200,43 @@ export function moveLink(workspace: Workspace, id: string, boardId: string, befo
   const next = sameBoard ? workspace : detachLink(workspace, current)
   return { ...withBoard(next, page.id, { ...board, links }), activePageId: page.id }
 }
+
+export function sortPageLinks(workspace: Workspace, pageId: string): Workspace {
+  const page = pageById(workspace, pageId)
+  let changed = false
+  const boards = page.boards.map(board => {
+    if (board.links.length < 2) return board
+    const sorted = board.links
+      .slice()
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
+    if (sorted.every((item, index) => item === board.links[index])) return board
+    changed = true
+    return { ...board, links: sorted }
+  })
+  return changed ? withPage(workspace, { ...page, boards }) : workspace
+}
+
+export function dedupePageLinks(
+  workspace: Workspace,
+  pageId: string,
+): { workspace: Workspace; removed: number } {
+  const page = pageById(workspace, pageId)
+  let removed = 0
+  const boards = page.boards.map(board => {
+    const seen = new Set<string>()
+    const unique: Bookmark[] = []
+    for (const link of board.links) {
+      const key = normalizeUrl(link.url) ?? link.url
+      if (seen.has(key)) {
+        removed++
+        continue
+      }
+      seen.add(key)
+      unique.push(link)
+    }
+    return unique.length === board.links.length ? board : { ...board, links: unique }
+  })
+  return removed > 0
+    ? { workspace: withPage(workspace, { ...page, boards }), removed }
+    : { workspace, removed: 0 }
+}

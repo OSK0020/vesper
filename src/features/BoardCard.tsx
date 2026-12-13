@@ -1,11 +1,11 @@
-import { memo, useRef, type CSSProperties, type PointerEvent } from 'react'
+import { memo, useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
 import { ArrowUpRight, Ellipsis, GripVertical, Pencil, Plus } from 'lucide-react'
 import { Constellation } from '../ui/Constellation'
 import { SymbolIcon } from '../ui/Icons'
 import { SiteIcon } from '../ui/SiteIcon'
 import { domain, type Board } from '../workspace/model'
 import type { Dashboard } from '../workspace/useDashboard'
-import type { useBoardDrag } from './useBoardDrag'
+import type { BoardDragHandlers } from './useBoardDrag'
 
 interface CardProps {
   board: Board
@@ -13,19 +13,69 @@ interface CardProps {
   privacy: boolean
 }
 interface Props extends CardProps {
-  drag: ReturnType<typeof useBoardDrag>
+  dragging: boolean
+  boardMoving: boolean
+  isLinkTarget: boolean
+  boardDrop: 'before' | 'after' | undefined
+  movingLinkId: string | undefined
+  linkBeforeId: string | undefined
+  dragHandlers: BoardDragHandlers
 }
 
-const pointerMotion = window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)')
+const pointerMotion =
+  typeof window !== 'undefined'
+    ? window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)')
+    : null
 
-export function BoardCard({ board, open, privacy, drag }: Props) {
+export const BoardCard = memo(function BoardCard({
+  board,
+  open,
+  privacy,
+  dragging,
+  boardMoving,
+  isLinkTarget,
+  boardDrop,
+  movingLinkId,
+  linkBeforeId,
+  dragHandlers,
+}: Props) {
   const light = useRef<HTMLSpanElement>(null)
+  const bounds = useRef<{ left: number; top: number; scrollX: number; scrollY: number } | null>(null)
+  const frame = useRef(0)
+  const coords = useRef<{ x: number; y: number } | null>(null)
   const style: CSSProperties & { '--accent': string } = { '--accent': board.color }
 
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
+  function captureBounds(element: HTMLElement) {
+    const rect = element.getBoundingClientRect()
+    const snapshot = { left: rect.left, top: rect.top, scrollX: window.scrollX, scrollY: window.scrollY }
+    bounds.current = snapshot
+    return snapshot
+  }
+
+  function enterLight(event: PointerEvent<HTMLElement>) {
+    if (!pointerMotion?.matches || dragging) return
+    captureBounds(event.currentTarget)
+  }
+
+  function leaveLight() {
+    bounds.current = null
+  }
+
   function trackLight(event: PointerEvent<HTMLElement>) {
-    if (!light.current || !pointerMotion.matches || drag.dragging) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    light.current.style.transform = `translate3d(${event.clientX - rect.left}px, ${event.clientY - rect.top}px, 0)`
+    if (!light.current || !pointerMotion?.matches || dragging) return
+    const snapshot = bounds.current ?? captureBounds(event.currentTarget)
+    const x = event.clientX - (snapshot.left - (window.scrollX - snapshot.scrollX))
+    const y = event.clientY - (snapshot.top - (window.scrollY - snapshot.scrollY))
+    coords.current = { x, y }
+    if (frame.current) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      if (light.current && coords.current) {
+        light.current.style.transform = `translate3d(${coords.current.x}px, ${coords.current.y}px, 0)`
+      }
+    })
   }
 
   return (
@@ -35,8 +85,17 @@ export function BoardCard({ board, open, privacy, drag }: Props) {
       data-board={board.name}
       aria-label={board.name}
       tabIndex={-1}
-      {...drag.zone(board)}
+      data-moving={boardMoving}
+      data-target={isLinkTarget}
+      data-drop={boardDrop}
+      onDragStart={event => dragHandlers.onDragStart(board, event)}
+      onDragOver={event => dragHandlers.onDragOver(board, event)}
+      onDragLeave={dragHandlers.onDragLeave}
+      onDragEnd={dragHandlers.onDragEnd}
+      onDrop={event => dragHandlers.onDrop(board, event)}
       style={style}
+      onPointerEnter={enterLight}
+      onPointerLeave={leaveLight}
       onPointerMove={trackLight}
     >
       <span ref={light} className="card-light" aria-hidden="true" />
@@ -71,16 +130,10 @@ export function BoardCard({ board, open, privacy, drag }: Props) {
           </button>
         </div>
       </header>
-      <BookmarkList
-        board={board}
-        open={open}
-        privacy={privacy}
-        moving={drag.movingLink?.boardId === board.id ? drag.movingLink.id : undefined}
-        before={drag.linkTarget?.boardId === board.id ? drag.linkTarget.before : undefined}
-      />
+      <BookmarkList board={board} open={open} privacy={privacy} moving={movingLinkId} before={linkBeforeId} />
     </article>
   )
-}
+})
 
 interface ListProps extends CardProps {
   moving: string | undefined
