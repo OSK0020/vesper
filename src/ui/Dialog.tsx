@@ -34,7 +34,14 @@ export function Dialog({ title, onClose, children, icon: Icon }: DialogProps) {
         )}
         {children}
       </div>
-      <form method="dialog" className="modal-backdrop" onSubmit={onClose}>
+      <form
+        method="dialog"
+        className="modal-backdrop"
+        onSubmit={event => {
+          event.preventDefault()
+          onClose()
+        }}
+      >
         <button tabIndex={-1} aria-label="Dismiss dialog" />
       </form>
     </dialog>

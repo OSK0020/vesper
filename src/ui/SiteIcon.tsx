@@ -7,12 +7,22 @@ interface Props {
   icon: string | undefined
 }
 
+function extensionFavicon(url: string): string | undefined {
+  if (typeof window === 'undefined' || window.location.protocol !== 'chrome-extension:') return undefined
+  const getURL = (globalThis as { chrome?: { runtime?: { getURL?: (p: string) => string } } }).chrome?.runtime
+    ?.getURL
+  if (typeof getURL !== 'function') return undefined
+  return getURL('/_favicon/?pageUrl=' + encodeURIComponent(url) + '&size=64')
+}
+
 export const SiteIcon = memo(function SiteIcon({ url, icon }: Props) {
   const host = domain(url)
   const [failed, setFailed] = useState<string[]>([])
   const custom = isEmbeddedLogo(icon) && !failed.includes(icon) ? icon : undefined
   const local = custom ? undefined : localLogo(host, url)
-  const image = custom ?? (local && !failed.includes(local) ? local : undefined)
+  const ext = custom || local ? undefined : extensionFavicon(url)
+  const candidate = custom ?? local ?? ext
+  const image = candidate && !failed.includes(candidate) ? candidate : undefined
 
   if (!image) {
     const hue = Array.from(host).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 360, 0)

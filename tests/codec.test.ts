@@ -257,3 +257,96 @@ test('storage migration never writes on read and preserves empty data and legacy
   assert.ok(loadWorkspace(seed).error)
   assert.throws(() => saveWorkspace(seed), /Disabled/)
 })
+
+test('older v3 backups omitting new preference keys default cleanly and sanitize greetingName', () => {
+  const legacyV3Prefs = {
+    glassMode: 'frosted',
+    brightnessMode: 'dim',
+    view: 'list',
+    wallpaper: 'night',
+    blur: 8,
+    opacity: 85,
+    clock: '12h',
+    privacy: true,
+    remoteIcons: false,
+  }
+  const restored = decodeWorkspace({
+    exportType: 'vesper-full-workspace-backup',
+    exportVersion: 3,
+    activePageId: seed.activePageId,
+    pages: seed.pages,
+    preferences: legacyV3Prefs,
+  })
+  assert.deepEqual(restored.preferences, {
+    ...defaultPreferences,
+    ...legacyV3Prefs,
+  })
+
+  const customPrefs = {
+    ...defaultPreferences,
+    superDark: true,
+    density: 'compact' as const,
+    monoFont: true,
+    showDomains: false,
+    showCounts: false,
+    showGreeting: false,
+    greetingName: '   ' + 'a'.repeat(50) + '   ',
+    confirmClose: 'always' as const,
+    mobileSinglePage: false,
+    mobilePageId: 'p1',
+  }
+  const withCustom = decodeWorkspace({
+    exportType: 'vesper-full-workspace-backup',
+    exportVersion: 3,
+    activePageId: seed.activePageId,
+    pages: seed.pages,
+    preferences: customPrefs,
+  })
+  assert.deepEqual(withCustom.preferences, {
+    ...customPrefs,
+    greetingName: 'a'.repeat(40),
+  })
+
+  const trimmedName = decodeWorkspace({
+    exportType: 'vesper-full-workspace-backup',
+    exportVersion: 3,
+    activePageId: seed.activePageId,
+    pages: seed.pages,
+    preferences: { ...defaultPreferences, greetingName: '  Ori  ' },
+  })
+  assert.equal(trimmedName.preferences.greetingName, 'Ori')
+})
+
+test('v3 backups reject invalid types or values for new preference keys', () => {
+  const backup = backupOf(seed)
+  assert.ok(backup && typeof backup === 'object' && !Array.isArray(backup))
+  const invalidPrefs: Record<string, unknown>[] = [
+    { superDark: 'true' },
+    { superDark: null },
+    { density: 'cozy' },
+    { density: 1 },
+    { monoFont: 'false' },
+    { monoFont: null },
+    { showDomains: 1 },
+    { showDomains: null },
+    { showCounts: 'yes' },
+    { showCounts: null },
+    { showGreeting: 0 },
+    { showGreeting: null },
+    { greetingName: 123 },
+    { greetingName: null },
+    { confirmClose: 'never' },
+    { confirmClose: false },
+    { mobileSinglePage: 'true' },
+    { mobileSinglePage: null },
+    { mobilePageId: 42 },
+    { mobilePageId: null },
+  ]
+  for (const override of invalidPrefs) {
+    assert.throws(
+      () => decodeWorkspace({ ...backup, preferences: { ...seed.preferences, ...override } }),
+      /Invalid workspace preferences\./,
+      `expected ${JSON.stringify(override)} to throw`,
+    )
+  }
+})

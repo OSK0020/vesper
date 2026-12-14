@@ -7,7 +7,11 @@
     <style>
       :root {
         color-scheme: dark;
-        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
       }
       body {
         margin: 0;
@@ -27,13 +31,13 @@
         line-height: 1.5;
         color: #b8bad3;
       }
-      label {
+      label.field-label {
         display: block;
         font-size: 12px;
         font-weight: 500;
         margin-bottom: 6px;
       }
-      input {
+      input[type='url'] {
         width: 100%;
         box-sizing: border-box;
         padding: 8px 10px;
@@ -43,11 +47,33 @@
         color: #f7f6ff;
         font-size: 13px;
       }
+      .toggles {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      label.checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        color: #e6e7f7;
+        cursor: pointer;
+        user-select: none;
+      }
+      input[type='checkbox'] {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: #c4b2ff;
+        cursor: pointer;
+      }
       .row {
         display: flex;
         align-items: center;
         gap: 10px;
-        margin-top: 12px;
+        margin-top: 16px;
       }
       button {
         padding: 8px 14px;
@@ -77,12 +103,23 @@
   <body>
     <h1>Vesper · Quick Save</h1>
     <p>
-      Enter your Vesper URL (for example your Vercel deployment or <code>http://localhost:5173</code>). Leave
-      blank in the bundled New Tab extension to use the built-in offline Vesper tab.
+      Vesper opens once as a single tab (keeping normal <code>Ctrl+T</code> untouched) and reuses that tab
+      whenever you save a page. Leave URL blank in the bundled offline extension to use the built-in Vesper
+      workspace.
     </p>
     <form id="form">
-      <label for="url">Vesper URL</label>
+      <label class="field-label" for="url">Vesper URL (optional)</label>
       <input id="url" type="url" placeholder="https://your-vesper.vercel.app" autocomplete="off" />
+      <div class="toggles">
+        <label class="checkbox-row" for="autoOpenOnStartup">
+          <input id="autoOpenOnStartup" type="checkbox" checked />
+          <span>Auto-open Vesper when Chrome starts</span>
+        </label>
+        <label class="checkbox-row" for="pinVesperTab">
+          <input id="pinVesperTab" type="checkbox" checked />
+          <span>Pin Vesper tab</span>
+        </label>
+      </div>
       <div class="row">
         <button type="submit">Save</button>
         <span id="status" role="status"></span>

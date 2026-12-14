@@ -46,6 +46,7 @@ function matches(
   history: { canUndo: boolean; canRedo: boolean },
   { open, update, selectPage, close, commit, notify, undo, redo }: CommandActions,
   text: string,
+  onStartTour?: () => void,
 ) {
   const query = text.trim().toLowerCase()
   const nextView = preferences.view === 'list' ? 'grid' : 'list'
@@ -123,6 +124,16 @@ function matches(
       detail: 'Walkthrough (?)',
       run: () => open({ kind: 'guide' }),
     },
+    ...(onStartTour
+      ? [
+          {
+            label: 'Live interactive tour',
+            icon: <Compass />,
+            detail: 'Spotlight on page',
+            run: () => onStartTour(),
+          },
+        ]
+      : []),
   ]
   if (history.canUndo) {
     actions.push({
@@ -223,7 +234,7 @@ const CommandOption = memo(function CommandOption({
   )
 })
 
-export function Commands({ dashboard }: { dashboard: Dashboard }) {
+export function Commands({ dashboard, onStartTour }: { dashboard: Dashboard; onStartTour?: () => void }) {
   const {
     workspace,
     page,
@@ -252,6 +263,7 @@ export function Commands({ dashboard }: { dashboard: Dashboard }) {
         { canUndo, canRedo },
         { open, update, selectPage, close, commit, notify, undo, redo },
         text,
+        onStartTour,
       ),
     [
       workspace,
@@ -268,6 +280,7 @@ export function Commands({ dashboard }: { dashboard: Dashboard }) {
       undo,
       redo,
       text,
+      onStartTour,
     ],
   )
   const pointTo = useCallback((index: number) => {

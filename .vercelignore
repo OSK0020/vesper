@@ -27,6 +27,12 @@
 !public/dusk.webp
 !public/Inter-LICENSE.txt
 !public/favicon.svg
+!public/manifest.webmanifest
+!public/sw.js
+!public/icons
+/public/icons/*
+!public/icons/icon-192.png
+!public/icons/icon-512.png
 !tests
 !playwright.config.ts
 

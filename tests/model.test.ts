@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { timeGreeting } from '../src/workspace/greeting.ts'
 import { domain, isBoardColor, isColumn, isEmbeddedLogo, normalizeUrl } from '../src/workspace/model.ts'
 import { isLocalWallpaper, wallpaperKind } from '../src/workspace/wallpaper.ts'
 
@@ -82,4 +83,40 @@ test('wallpaperKind and isLocalWallpaper reject remote, oversized and non-raster
   assert.equal(wallpaperKind('toString'), 'dusk')
   assert.equal(wallpaperKind('constructor'), 'dusk')
   assert.equal(wallpaperKind(''), 'dusk')
+})
+
+test('timeGreeting covers all four time bands and formats optional names', () => {
+  const at = (hour: number) => new Date(2026, 5, 15, hour, 30)
+
+  for (const hour of [5, 8, 11]) {
+    assert.deepEqual(timeGreeting(at(hour)), {
+      headline: 'Good morning',
+      note: 'Fresh start — everything stays saved locally.',
+    })
+  }
+  for (const hour of [12, 15, 17]) {
+    assert.deepEqual(timeGreeting(at(hour)), {
+      headline: 'Good afternoon',
+      note: 'Stay in flow — your workspace is right here.',
+    })
+  }
+  for (const hour of [18, 20, 21]) {
+    assert.deepEqual(timeGreeting(at(hour)), {
+      headline: 'Good evening',
+      note: 'Winding down — everything stays saved locally.',
+    })
+  }
+  for (const hour of [22, 23, 0, 2, 4]) {
+    assert.deepEqual(timeGreeting(at(hour)), {
+      headline: 'Late night',
+      note: 'Quiet session — saved locally in your browser.',
+    })
+  }
+
+  assert.equal(timeGreeting(at(9), '').headline, 'Good morning')
+  assert.equal(timeGreeting(at(9), '   ').headline, 'Good morning')
+  assert.equal(timeGreeting(at(9), '  Ori  ').headline, 'Good morning, Ori')
+  assert.equal(timeGreeting(at(14), 'Dana').headline, 'Good afternoon, Dana')
+  assert.equal(timeGreeting(at(19), 'Alex').headline, 'Good evening, Alex')
+  assert.equal(timeGreeting(at(1), '  Sam ').headline, 'Late night, Sam')
 })

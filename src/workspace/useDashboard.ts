@@ -15,6 +15,23 @@ type Panel = Editor | { kind: 'settings' | 'backup' | 'share' | 'commands' | 'gu
 type Notice = { message: string; previous?: Workspace }
 
 const maxHistory = 30
+const mobileQuery = '(max-width: 640px)'
+
+function readMobileViewport(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(mobileQuery).matches
+    : false
+}
+
+function resolveVisiblePage(workspace: Workspace, isMobile: boolean): Page {
+  const mobileFocused = isMobile && workspace.preferences.mobileSinglePage && workspace.pages.length > 0
+  if (mobileFocused) {
+    const picked =
+      workspace.pages.find(p => p.id === workspace.preferences.mobilePageId) ?? workspace.pages[0]
+    if (picked) return picked
+  }
+  return pageById(workspace, workspace.activePageId)
+}
 
 export function useDashboard() {
   const [{ workspace, error }, setLoaded] = useState(() => loadWorkspace(sample))
@@ -24,18 +41,29 @@ export function useDashboard() {
   const [query, search] = useState('')
   const [notice, notify] = useState<Notice | null>(null)
   const [welcome, setWelcome] = useState(() => shouldShowWelcomeGuide())
+  const [isMobile, setIsMobile] = useState(readMobileViewport)
   const [history, setHistory] = useState<{ past: Workspace[]; future: Workspace[] }>({
     past: [],
     future: [],
   })
-  const page = pageById(workspace, workspace.activePageId)
   const { preferences } = workspace
+  const mobileFocused = isMobile && preferences.mobileSinglePage && workspace.pages.length > 0
+  const page = resolveVisiblePage(workspace, isMobile)
   const results = useMemo(() => pageResults(page, query), [page, query])
-  const state = useRef({ workspace, page, preferences, blocked, history })
+  const state = useRef({ workspace, page, preferences, blocked, history, isMobile })
 
   useLayoutEffect(() => {
-    state.current = { workspace, page, preferences, blocked, history }
-  }, [workspace, page, preferences, blocked, history])
+    state.current = { workspace, page, preferences, blocked, history, isMobile }
+  }, [workspace, page, preferences, blocked, history, isMobile])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia(mobileQuery)
+    setIsMobile(media.matches)
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => {
     if (!notice) return
@@ -80,7 +108,7 @@ export function useDashboard() {
     state.current = {
       ...current,
       workspace: next,
-      page: pageById(next, next.activePageId),
+      page: resolveVisiblePage(next, current.isMobile),
       preferences: next.preferences,
     }
     setLoaded({ workspace: next })
@@ -191,6 +219,7 @@ export function useDashboard() {
     () => ({
       workspace,
       page,
+      mobileFocused,
       preferences,
       commit,
       undo,
@@ -215,6 +244,7 @@ export function useDashboard() {
     [
       workspace,
       page,
+      mobileFocused,
       preferences,
       commit,
       undo,

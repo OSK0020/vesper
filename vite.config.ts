@@ -12,7 +12,15 @@ export default defineConfig({
       apply: 'build',
       generateBundle() {
         // A local export accidentally saved under public/ must never ship with the app.
-        for (const fileName of ['dusk.webp', 'favicon.svg', 'Inter-LICENSE.txt']) {
+        for (const fileName of [
+          'dusk.webp',
+          'favicon.svg',
+          'Inter-LICENSE.txt',
+          'manifest.webmanifest',
+          'sw.js',
+          'icons/icon-192.png',
+          'icons/icon-512.png',
+        ]) {
           this.emitFile({ type: 'asset', fileName, source: readFileSync('public/' + fileName) })
         }
       },

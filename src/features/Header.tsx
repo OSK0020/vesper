@@ -1,11 +1,12 @@
 import { memo, useEffect, useRef, useState, type RefObject } from 'react'
 import { Command, Eye, EyeOff, Plus, Search, Settings, Share2, X } from 'lucide-react'
 import { SymbolIcon } from '../ui/Icons'
+import { timeGreeting } from '../workspace/greeting'
 import type { Dashboard } from '../workspace/useDashboard'
 import type { Preferences } from '../workspace/model'
 
 export function Header({ dashboard }: { dashboard: Dashboard }) {
-  const { workspace, page, preferences, open, update, selectPage } = dashboard
+  const { workspace, page, preferences, mobileFocused, open, update, selectPage } = dashboard
   const active = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -17,29 +18,31 @@ export function Header({ dashboard }: { dashboard: Dashboard }) {
         <img width={32} height={32} src="/favicon.svg" alt="" />
         Vesper
       </div>
-      <nav className="pages flex min-w-0 items-center overflow-x-auto" aria-label="Pages">
-        {workspace.pages.map(p => (
+      {!mobileFocused && (
+        <nav className="pages flex min-w-0 items-center overflow-x-auto" aria-label="Pages">
+          {workspace.pages.map(p => (
+            <button
+              key={p.id}
+              type="button"
+              ref={p === page ? active : undefined}
+              onClick={() => selectPage(p.id)}
+              aria-current={p === page ? 'page' : undefined}
+            >
+              <SymbolIcon name={p.icon} size={16} />
+              <span className="truncate">{p.name}</span>
+            </button>
+          ))}
           <button
-            key={p.id}
             type="button"
-            ref={p === page ? active : undefined}
-            onClick={() => selectPage(p.id)}
-            aria-current={p === page ? 'page' : undefined}
+            className="tool"
+            aria-label="New page"
+            title="New page"
+            onClick={() => open({ kind: 'page' })}
           >
-            <SymbolIcon name={p.icon} size={16} />
-            <span className="truncate">{p.name}</span>
+            <Plus size={18} />
           </button>
-        ))}
-        <button
-          type="button"
-          className="tool"
-          aria-label="New page"
-          title="New page"
-          onClick={() => open({ kind: 'page' })}
-        >
-          <Plus size={18} />
-        </button>
-      </nav>
+        </nav>
+      )}
       <div className="tools ml-auto flex items-center">
         <button
           type="button"
@@ -80,7 +83,15 @@ export function Header({ dashboard }: { dashboard: Dashboard }) {
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
-const Clock = memo(function Clock({ format }: { format: Preferences['clock'] }) {
+const Clock = memo(function Clock({
+  format,
+  showGreeting,
+  greetingName,
+}: {
+  format: Preferences['clock']
+  showGreeting: boolean
+  greetingName: string
+}) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     let timer: number | undefined
@@ -102,20 +113,34 @@ const Clock = memo(function Clock({ format }: { format: Preferences['clock'] }) 
   }, [])
   const hours = now.getHours()
   const clock = format === '12h' ? hours % 12 || 12 : String(hours).padStart(2, '0')
+  const greeting = showGreeting ? timeGreeting(now, greetingName) : null
   return (
-    <time dateTime={now.toISOString()}>
-      <span className="clock text-clock tabular-nums">
-        <span>{clock}</span>
-        <span className="clock-separator">:</span>
-        <span>{String(now.getMinutes()).padStart(2, '0')}</span>
-        {format === '12h' && <small>{hours < 12 ? 'AM' : 'PM'}</small>}
-      </span>
-      <span className="date flex items-center justify-center">
-        <i aria-hidden="true" />
-        {dateFormat.format(now)}
-        <i aria-hidden="true" />
-      </span>
-    </time>
+    <>
+      {format !== 'hidden' && (
+        <time dateTime={now.toISOString()}>
+          <span className="clock text-clock tabular-nums">
+            <span>{clock}</span>
+            <span className="clock-separator">:</span>
+            <span>{String(now.getMinutes()).padStart(2, '0')}</span>
+            {format === '12h' && <small>{hours < 12 ? 'AM' : 'PM'}</small>}
+          </span>
+          <span className="date flex items-center justify-center">
+            <i aria-hidden="true" />
+            {dateFormat.format(now)}
+            <i aria-hidden="true" />
+          </span>
+        </time>
+      )}
+      {greeting && (
+        <p className="greeting">
+          <span className="greeting-headline">{greeting.headline}</span>
+          <span className="greeting-sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="greeting-note">{greeting.note}</span>
+        </p>
+      )}
+    </>
   )
 })
 
@@ -131,7 +156,13 @@ export function Masthead({
   const { preferences, search, query, open } = dashboard
   return (
     <section className="masthead text-center" aria-label="Bookmark search">
-      {preferences.clock !== 'hidden' && <Clock format={preferences.clock} />}
+      {(preferences.clock !== 'hidden' || preferences.showGreeting) && (
+        <Clock
+          format={preferences.clock}
+          showGreeting={preferences.showGreeting}
+          greetingName={preferences.greetingName}
+        />
+      )}
       <div role="search" className="search-field flex items-center">
         <Search size={20} />
         <input

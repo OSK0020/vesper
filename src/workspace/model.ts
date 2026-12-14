@@ -36,6 +36,26 @@ export interface Preferences {
   privacy: boolean
   // Required by the v3 backup format. Saved preferences never enable network lookups.
   remoteIcons: false
+  superDark: boolean
+  density: 'comfortable' | 'compact' | 'ultra' | 'custom'
+  customRowPadding: number
+  customCardPadding: number
+  customFontScale: number
+  customRadius: number
+  customAccent: string
+  highContrast: boolean
+  customContrast: number
+  customBorderOpacity: number
+  monoFont: boolean
+  showDomains: boolean
+  showCounts: boolean
+  showGreeting: boolean
+  greetingName: string
+  confirmClose: 'extension' | 'always' | 'off'
+  mobileSinglePage: boolean
+  mobilePageId: string
+  backupIntervalDays: number
+  lastBackupAt: string
 }
 
 export interface Workspace {
@@ -54,6 +74,26 @@ export const defaultPreferences: Preferences = {
   clock: '24h',
   privacy: false,
   remoteIcons: false,
+  superDark: false,
+  density: 'comfortable',
+  customRowPadding: 6,
+  customCardPadding: 14,
+  customFontScale: 100,
+  customRadius: 22,
+  customAccent: '',
+  highContrast: false,
+  customContrast: 100,
+  customBorderOpacity: 18,
+  monoFont: false,
+  showDomains: true,
+  showCounts: true,
+  showGreeting: true,
+  greetingName: '',
+  confirmClose: 'extension',
+  mobileSinglePage: true,
+  mobilePageId: '',
+  backupIntervalDays: 0,
+  lastBackupAt: '',
 }
 
 export const accents: readonly [string, ...string[]] = [

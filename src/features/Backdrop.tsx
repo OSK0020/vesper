@@ -3,8 +3,9 @@ import type { Preferences } from '../workspace/model'
 import { wallpaperKind } from '../workspace/wallpaper'
 
 export function Backdrop({ preferences }: { preferences: Preferences }) {
-  const { wallpaper, brightnessMode, blur, opacity } = preferences
+  const { wallpaper, brightnessMode, blur, opacity, superDark } = preferences
   const kind = useMemo(() => wallpaperKind(wallpaper), [wallpaper])
+  if (superDark) return null
   const custom = kind === 'custom'
   return (
     <div

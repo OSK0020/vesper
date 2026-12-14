@@ -13,10 +13,15 @@ for (const entry of ['background.js', 'options.html', 'options.js', 'icons']) {
   cpSync(join('extension', entry), join(outDir, entry), { recursive: true })
 }
 
-// Enable Chrome New Tab override in the bundled standalone extension package.
+// Keep manifest.json 100% valid MV3 with NO chrome_url_overrides so normal Ctrl+T stays Chrome's default.
+// background.js detects bundled mode by probing chrome.runtime.getURL('index.html').
 const manifest = JSON.parse(readFileSync(join('extension', 'manifest.json'), 'utf8'))
 manifest.name = 'Vesper · Bookmarks'
-manifest.chrome_url_overrides = { newtab: 'index.html' }
+manifest.description =
+  'Your private offline Vesper bookmark workspace — opens once as a pinned tab and saves pages with local favicon capture.'
+delete manifest.chrome_url_overrides
 writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
 
-console.log(`Built Chrome extension package in ${outDir}/ (New Tab + Quick Save + local favicon capture).`)
+console.log(
+  `Built Chrome extension package in ${outDir}/ (Singleton Pinned Tab + Quick Save + local favicon capture; Ctrl+T untouched).`,
+)

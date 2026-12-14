@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildBookmarklet, parseCaptureUrl, parsePastedUrl } from '../src/workspace/capture.ts'
-import { decodeNetscapeBookmarks, isNetscapeBookmarksHtml } from '../src/workspace/codec.ts'
+import { chromeTreeToWorkspace } from '../src/workspace/chromeBookmarks.ts'
+import {
+  backupFilename,
+  decodeNetscapeBookmarks,
+  isBackupDue,
+  isNetscapeBookmarksHtml,
+} from '../src/workspace/codec.ts'
 import { defaultPreferences, type Workspace } from '../src/workspace/model.ts'
-import { dedupePageLinks, sortPageLinks } from '../src/workspace/operations.ts'
+import { dedupePageLinks, mergeWorkspaces, sortPageLinks } from '../src/workspace/operations.ts'
 import { boardAt } from './fixtures.ts'
 
 test('parseCaptureUrl accepts hash fragments, query params and Web Share params while blocking unsafe URLs', () => {
@@ -161,4 +167,113 @@ test('sortPageLinks and dedupePageLinks operate cleanly per board on the active 
   // Intentional duplicate in another board is untouched.
   assert.equal(boardAt(deduped, 0, 1).links.length, 1)
   assert.equal(dedupePageLinks(deduped, 'home').removed, 0)
+})
+
+test('mergeWorkspaces adds only new links without duplicating existing URLs', () => {
+  const base: Workspace = {
+    activePageId: 'home',
+    preferences: defaultPreferences,
+    pages: [
+      {
+        id: 'home',
+        name: 'Home',
+        icon: 'home',
+        boards: [
+          {
+            id: 'b1',
+            name: 'Media',
+            icon: 'play',
+            color: '#b09aff',
+            column: 0,
+            links: [{ id: '1', title: 'Canva', url: 'https://canva.com/' }],
+          },
+        ],
+      },
+    ],
+  }
+  const incoming: Workspace = {
+    activePageId: 'h2',
+    preferences: defaultPreferences,
+    pages: [
+      {
+        id: 'h2',
+        name: 'HOME',
+        icon: 'home',
+        boards: [
+          {
+            id: 'b2',
+            name: 'Media',
+            icon: 'folder',
+            color: '#ff9dbe',
+            column: 1,
+            links: [
+              { id: 'x1', title: 'Canva Dup', url: 'https://canva.com' },
+              { id: 'x2', title: 'Runway', url: 'https://runwayml.com/' },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+
+  const first = mergeWorkspaces(base, incoming)
+  assert.equal(first.addedLinks, 1)
+  assert.equal(first.skippedDuplicates, 1)
+  assert.equal(boardAt(first.workspace, 0, 0).links.length, 2)
+
+  // Merging the same file a second time adds 0 links and skips 2 duplicates.
+  const second = mergeWorkspaces(first.workspace, incoming)
+  assert.equal(second.addedLinks, 0)
+  assert.equal(second.skippedDuplicates, 2)
+  assert.equal(second.workspace, first.workspace)
+})
+
+test('chromeTreeToWorkspace maps Chrome bookmark folders into clean boards and filters unsafe URLs', () => {
+  const base: Workspace = {
+    activePageId: 'home',
+    preferences: defaultPreferences,
+    pages: [{ id: 'home', name: 'Home', icon: 'home', boards: [] }],
+  }
+  const mapped = chromeTreeToWorkspace(
+    [
+      {
+        title: '',
+        children: [
+          {
+            title: 'Bookmarks bar',
+            children: [
+              {
+                title: 'AI Tools',
+                children: [
+                  { title: 'Claude', url: 'https://claude.ai/' },
+                  { title: 'Bad', url: 'javascript:alert(1)' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    base,
+  )
+  assert.equal(boardAt(mapped, 0, 0).name, 'AI Tools')
+  assert.equal(boardAt(mapped, 0, 0).links.length, 1)
+  assert.equal(boardAt(mapped, 0, 0).links[0]?.title, 'Claude')
+})
+
+test('backupFilename and isBackupDue schedule local backup reminders cleanly', () => {
+  const name = backupFilename(new Date(2026, 11, 15, 9, 5))
+  assert.equal(name, 'vesper-backup-2026-12-15_09-05.json')
+
+  assert.equal(isBackupDue({ ...defaultPreferences, backupIntervalDays: 0 }), false)
+  assert.equal(isBackupDue({ ...defaultPreferences, backupIntervalDays: 7, lastBackupAt: '' }), true)
+  const now = Date.parse('2026-12-15T12:00:00Z')
+  assert.equal(
+    isBackupDue({ ...defaultPreferences, backupIntervalDays: 7, lastBackupAt: '2026-12-12T12:00:00Z' }, now),
+    false,
+  )
+  assert.equal(
+    isBackupDue({ ...defaultPreferences, backupIntervalDays: 7, lastBackupAt: '2026-12-01T12:00:00Z' }, now),
+    true,
+  )
 })

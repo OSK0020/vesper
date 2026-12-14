@@ -50,6 +50,45 @@ function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(n, max))
 }
 
+function optionalBoolean(value: unknown, fallback: boolean): boolean {
+  if (value === undefined) return fallback
+  check(typeof value === 'boolean', 'Invalid workspace preferences.')
+  return value
+}
+
+function optionalChoice<T extends string>(value: unknown, values: readonly T[], fallback: T): T {
+  if (value === undefined) return fallback
+  const matched = choice(value, values)
+  check(matched !== undefined, 'Invalid workspace preferences.')
+  return matched
+}
+
+function optionalString(value: unknown, fallback: string): string {
+  if (value === undefined) return fallback
+  check(typeof value === 'string', 'Invalid workspace preferences.')
+  return value
+}
+
+function optionalNumberRange(value: unknown, min: number, max: number, fallback: number): number {
+  if (value === undefined) return fallback
+  check(typeof value === 'number' && Number.isFinite(value), 'Invalid workspace preferences.')
+  return clamp(Math.round(value), min, max)
+}
+
+export function backupFilename(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const stamp = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(date.getMinutes())}`
+  return `vesper-backup-${stamp}.json`
+}
+
+export function isBackupDue(preferences: Preferences, now = Date.now()): boolean {
+  if (preferences.backupIntervalDays <= 0) return false
+  if (!preferences.lastBackupAt) return true
+  const last = Date.parse(preferences.lastBackupAt)
+  if (!Number.isFinite(last)) return true
+  return now - last >= preferences.backupIntervalDays * 86_400_000
+}
+
 function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
   if (fallback && raw == null) return { ...fallback }
   check(isRow(raw), 'Invalid workspace preferences.')
@@ -86,6 +125,65 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
       typeof remoteIcons === 'boolean',
     'Invalid workspace preferences.',
   )
+  const superDark = optionalBoolean(raw.superDark, defaultPreferences.superDark)
+  const density = optionalChoice(
+    raw.density,
+    ['comfortable', 'compact', 'ultra', 'custom'],
+    defaultPreferences.density,
+  )
+  const customRowPadding = optionalNumberRange(
+    raw.customRowPadding,
+    1,
+    16,
+    defaultPreferences.customRowPadding,
+  )
+  const customCardPadding = optionalNumberRange(
+    raw.customCardPadding,
+    4,
+    28,
+    defaultPreferences.customCardPadding,
+  )
+  const customFontScale = optionalNumberRange(
+    raw.customFontScale,
+    80,
+    120,
+    defaultPreferences.customFontScale,
+  )
+  const customRadius = optionalNumberRange(raw.customRadius, 0, 28, defaultPreferences.customRadius)
+  const rawCustomAccent = optionalString(raw.customAccent, defaultPreferences.customAccent).trim()
+  check(rawCustomAccent === '' || isBoardColor(rawCustomAccent), 'Invalid workspace preferences.')
+  const customAccent = rawCustomAccent
+  const highContrast = optionalBoolean(raw.highContrast, defaultPreferences.highContrast)
+  const customContrast = optionalNumberRange(raw.customContrast, 85, 140, defaultPreferences.customContrast)
+  const customBorderOpacity = optionalNumberRange(
+    raw.customBorderOpacity,
+    10,
+    60,
+    defaultPreferences.customBorderOpacity,
+  )
+  const monoFont = optionalBoolean(raw.monoFont, defaultPreferences.monoFont)
+  const showDomains = optionalBoolean(raw.showDomains, defaultPreferences.showDomains)
+  const showCounts = optionalBoolean(raw.showCounts, defaultPreferences.showCounts)
+  const showGreeting = optionalBoolean(raw.showGreeting, defaultPreferences.showGreeting)
+  const greetingName = optionalString(raw.greetingName, defaultPreferences.greetingName)
+    .trim()
+    .slice(0, 40)
+    .trim()
+  const confirmClose = optionalChoice(
+    raw.confirmClose,
+    ['extension', 'always', 'off'],
+    defaultPreferences.confirmClose,
+  )
+  const mobileSinglePage = optionalBoolean(raw.mobileSinglePage, defaultPreferences.mobileSinglePage)
+  const mobilePageId = optionalString(raw.mobilePageId, defaultPreferences.mobilePageId)
+  const backupIntervalDays = optionalNumberRange(
+    raw.backupIntervalDays,
+    0,
+    365,
+    defaultPreferences.backupIntervalDays,
+  )
+  const lastBackupAt = optionalString(raw.lastBackupAt, defaultPreferences.lastBackupAt)
+
   return {
     glassMode,
     brightnessMode,
@@ -96,6 +194,26 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     remoteIcons: false,
     blur: clamp(blur, 0, 32),
     opacity: clamp(opacity, 10, 100),
+    superDark,
+    density,
+    customRowPadding,
+    customCardPadding,
+    customFontScale,
+    customRadius,
+    customAccent,
+    highContrast,
+    customContrast,
+    customBorderOpacity,
+    monoFont,
+    showDomains,
+    showCounts,
+    showGreeting,
+    greetingName,
+    confirmClose,
+    mobileSinglePage,
+    mobilePageId,
+    backupIntervalDays,
+    lastBackupAt,
   }
 }
 

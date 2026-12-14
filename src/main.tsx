@@ -11,3 +11,13 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 )
+
+if (
+  'serviceWorker' in navigator &&
+  window.location.protocol !== 'chrome-extension:' &&
+  import.meta.env.PROD
+) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}

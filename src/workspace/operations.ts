@@ -240,3 +240,118 @@ export function dedupePageLinks(
     ? { workspace: withPage(workspace, { ...page, boards }), removed }
     : { workspace, removed: 0 }
 }
+
+export interface MergeSummary {
+  workspace: Workspace
+  addedPages: number
+  addedBoards: number
+  addedLinks: number
+  skippedDuplicates: number
+}
+
+// Merge an imported or synced workspace into the current workspace without creating duplicate URLs.
+export function mergeWorkspaces(current: Workspace, incoming: Workspace): MergeSummary {
+  const usedIds = new Set<string>()
+  for (const page of current.pages) {
+    usedIds.add(page.id)
+    for (const board of page.boards) {
+      usedIds.add(board.id)
+      for (const link of board.links) usedIds.add(link.id)
+    }
+  }
+  const freshId = (candidate?: string) => {
+    let next = candidate?.trim() ?? ''
+    while (!next || usedIds.has(next)) next = uid()
+    usedIds.add(next)
+    return next
+  }
+
+  let addedPages = 0
+  let addedBoards = 0
+  let addedLinks = 0
+  let skippedDuplicates = 0
+
+  const pages = current.pages.map(page => ({
+    ...page,
+    boards: page.boards.map(board => ({ ...board, links: board.links.slice() })),
+  }))
+
+  const pageByName = new Map(pages.map(page => [page.name.toUpperCase(), page]))
+
+  for (const inPage of incoming.pages) {
+    const pageKey = inPage.name.trim().toUpperCase() || 'HOME'
+    let targetPage = pageByName.get(pageKey)
+    if (!targetPage) {
+      targetPage = {
+        id: freshId(inPage.id),
+        name: inPage.name.trim() || 'Imported',
+        icon: inPage.icon || 'folder',
+        boards: [],
+      }
+      pages.push(targetPage)
+      pageByName.set(pageKey, targetPage)
+      addedPages++
+    }
+
+    const boardByName = new Map(targetPage.boards.map(board => [board.name.toUpperCase(), board]))
+    // Track all normalized URLs across the page so moving a link into a different folder doesn't duplicate it either.
+    const pageUrls = new Set<string>()
+    for (const board of targetPage.boards) {
+      for (const link of board.links) pageUrls.add(normalizeUrl(link.url) ?? link.url)
+    }
+
+    for (const inBoard of inPage.boards) {
+      const boardKey = inBoard.name.trim().toUpperCase() || 'GENERAL'
+      let targetBoard = boardByName.get(boardKey)
+      const linksToAdd: Bookmark[] = []
+
+      for (const inLink of inBoard.links) {
+        const key = normalizeUrl(inLink.url) ?? inLink.url
+        if (pageUrls.has(key)) {
+          skippedDuplicates++
+          // Upgrade missing embedded icon if the incoming link carries a valid local logo.
+          if (targetBoard && isEmbeddedLogo(inLink.icon)) {
+            const existingIndex = targetBoard.links.findIndex(
+              item => (normalizeUrl(item.url) ?? item.url) === key && !isEmbeddedLogo(item.icon),
+            )
+            const existing = existingIndex >= 0 ? targetBoard.links[existingIndex] : undefined
+            if (existing) targetBoard.links[existingIndex] = { ...existing, icon: inLink.icon }
+          }
+          continue
+        }
+        pageUrls.add(key)
+        linksToAdd.push({ ...inLink, id: freshId(inLink.id) })
+      }
+
+      if (!targetBoard) {
+        if (!linksToAdd.length && inBoard.links.length > 0) continue
+        targetBoard = {
+          id: freshId(inBoard.id),
+          name: inBoard.name.trim() || 'General',
+          icon: inBoard.icon || 'folder',
+          color: isBoardColor(inBoard.color) ? inBoard.color : accentAt(targetPage.boards.length),
+          column: suggestColumn(targetPage),
+          links: linksToAdd,
+        }
+        targetPage.boards.push(targetBoard)
+        boardByName.set(boardKey, targetBoard)
+        addedBoards++
+        addedLinks += linksToAdd.length
+      } else if (linksToAdd.length > 0) {
+        targetBoard.links.push(...linksToAdd)
+        addedLinks += linksToAdd.length
+      }
+    }
+  }
+
+  if (addedPages === 0 && addedBoards === 0 && addedLinks === 0) {
+    return { workspace: current, addedPages, addedBoards, addedLinks, skippedDuplicates }
+  }
+  return {
+    workspace: { ...current, pages },
+    addedPages,
+    addedBoards,
+    addedLinks,
+    skippedDuplicates,
+  }
+}

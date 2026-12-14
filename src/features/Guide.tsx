@@ -46,7 +46,7 @@ const steps = [
   },
 ] as const
 
-export function Guide({ dashboard }: { dashboard: Dashboard }) {
+export function Guide({ dashboard, onStartTour }: { dashboard: Dashboard; onStartTour?: () => void }) {
   const { open, close, notify } = dashboard
   const [index, setIndex] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -86,6 +86,12 @@ export function Guide({ dashboard }: { dashboard: Dashboard }) {
           </li>
         ))}
       </ul>
+
+      {index === 0 && onStartTour && (
+        <button type="button" className="btn btn-sm" onClick={onStartTour}>
+          <Compass size={15} /> Start live interactive tour
+        </button>
+      )}
 
       {index === 2 && (
         <button type="button" className="btn btn-sm" onClick={() => open({ kind: 'backup' })}>

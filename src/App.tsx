@@ -1,10 +1,25 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useRef } from 'react'
-import { Check, Compass, Database, File, LayoutGrid, Link2, Settings2, Share2, Undo2, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react'
+import {
+  Check,
+  Compass,
+  Database,
+  Download,
+  File,
+  LayoutGrid,
+  Link2,
+  Settings2,
+  Share2,
+  Undo2,
+  X,
+} from 'lucide-react'
 import { Backdrop } from './features/Backdrop'
 import { Header, Masthead } from './features/Header'
 import { Boards } from './features/Boards'
 import { Dialog } from './ui/Dialog'
+import { download } from './ui/download'
 import { parseCaptureUrl, parsePastedUrl } from './workspace/capture'
+import { backupFilename, encodeWorkspace, isBackupDue } from './workspace/codec'
+import type { MergeSummary } from './workspace/operations'
 import { useDashboard, type Dashboard } from './workspace/useDashboard'
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -23,6 +38,7 @@ const loadSettings = () => import('./features/Settings')
 const loadCommands = () => import('./features/Commands')
 const loadEditors = () => import('./features/Editors')
 const loadGuide = () => import('./features/Guide')
+const loadTour = () => import('./features/Tour')
 
 const Backup = lazy(() => loadBackup().then(m => ({ default: m.Backup })))
 const ShareCard = lazy(() => loadShareCard().then(m => ({ default: m.ShareCard })))
@@ -30,8 +46,19 @@ const Settings = lazy(() => loadSettings().then(m => ({ default: m.Settings })))
 const Commands = lazy(() => loadCommands().then(m => ({ default: m.Commands })))
 const Editors = lazy(() => loadEditors().then(m => ({ default: m.Editors })))
 const Guide = lazy(() => loadGuide().then(m => ({ default: m.Guide })))
+const Tour = lazy(() => loadTour().then(m => ({ default: m.Tour })))
 
-function Panels({ dashboard }: { dashboard: Dashboard }) {
+function Panels({
+  dashboard,
+  onStartTour,
+  onMerge,
+  onExported,
+}: {
+  dashboard: Dashboard
+  onStartTour: () => void
+  onMerge: (summary: MergeSummary) => void
+  onExported: () => void
+}) {
   const { panel, workspace, page, close, restore } = dashboard
   if (!panel) return null
   const icons = {
@@ -57,15 +84,29 @@ function Panels({ dashboard }: { dashboard: Dashboard }) {
   return (
     <Suspense fallback={null}>
       <Dialog key={panel.kind} title={titles[panel.kind]} onClose={close} icon={icons[panel.kind]}>
-        {panel.kind === 'commands' && <Commands dashboard={dashboard} />}
-        {panel.kind === 'settings' && <Settings dashboard={dashboard} />}
+        {panel.kind === 'commands' && <Commands dashboard={dashboard} onStartTour={onStartTour} />}
+        {panel.kind === 'settings' && <Settings dashboard={dashboard} onStartTour={onStartTour} />}
         {panel.kind === 'backup' && (
-          <Backup workspace={workspace} onRestore={restore} onReset={() => restore()} />
+          <Backup
+            workspace={workspace}
+            onRestore={restore}
+            onMerge={onMerge}
+            onExported={onExported}
+            onReset={() => restore()}
+          />
         )}
         {panel.kind === 'share' && <ShareCard page={page} />}
-        {panel.kind === 'guide' && <Guide dashboard={dashboard} />}
+        {panel.kind === 'guide' && <Guide dashboard={dashboard} onStartTour={onStartTour} />}
         {(panel.kind === 'link' || panel.kind === 'board' || panel.kind === 'page') && (
-          <Editors dashboard={dashboard} editor={panel} />
+          <Editors
+            key={
+              panel.kind === 'link' && panel.draft
+                ? `link:${panel.draft.url}:${panel.draft.title ?? ''}`
+                : panel.kind
+            }
+            dashboard={dashboard}
+            editor={panel}
+          />
         )}
       </Dialog>
     </Suspense>
@@ -78,7 +119,10 @@ export default function App() {
     workspace,
     panel,
     preferences,
+    mobileFocused,
     open,
+    close,
+    commit,
     notice,
     notify,
     undo,
@@ -92,6 +136,50 @@ export default function App() {
     dismissWelcome,
   } = dashboard
   const input = useRef<HTMLInputElement>(null)
+  const [tourActive, setTourActive] = useState(false)
+  const [backupDismissed, setBackupDismissed] = useState(false)
+  const backupDue = !backupDismissed && isBackupDue(preferences)
+
+  function startTour() {
+    dismissWelcome()
+    close()
+    setTourActive(true)
+  }
+
+  function handleExported() {
+    setBackupDismissed(true)
+    update({ lastBackupAt: new Date().toISOString() })
+  }
+
+  function exportScheduledBackup() {
+    try {
+      const blob = new Blob([encodeWorkspace(workspace)], { type: 'application/json' })
+      download(blob, backupFilename())
+      handleExported()
+      notify({ message: 'Local backup downloaded' })
+    } catch {
+      notify({ message: 'Could not download backup' })
+    }
+  }
+
+  function handleMerge(summary: MergeSummary) {
+    if (summary.addedLinks === 0 && summary.addedBoards === 0 && summary.addedPages === 0) {
+      notify({
+        message:
+          summary.skippedDuplicates > 0
+            ? `No new links (${summary.skippedDuplicates} duplicates skipped)`
+            : 'No new bookmarks to merge',
+      })
+      close()
+      return
+    }
+    const label =
+      summary.skippedDuplicates > 0
+        ? `Merged ${summary.addedLinks} new ${summary.addedLinks === 1 ? 'link' : 'links'} (${summary.skippedDuplicates} duplicates skipped)`
+        : `Merged ${summary.addedLinks} new ${summary.addedLinks === 1 ? 'link' : 'links'}`
+    commit(summary.workspace, label)
+    close()
+  }
 
   const shortcut = useEffectEvent((e: KeyboardEvent) => {
     if (e.isComposing || e.defaultPrevented) return
@@ -99,7 +187,7 @@ export default function App() {
     const key = e.key.toLowerCase()
     const typing = isEditableTarget(e.target) || document.activeElement === input.current
 
-    if (key === 'k' && command) {
+    if ((key === 'k' || e.code === 'KeyK') && command) {
       e.preventDefault()
       if (!panel || panel.kind === 'commands') open(panel ? null : { kind: 'commands' })
       return
@@ -107,10 +195,12 @@ export default function App() {
     if (panel || typing) return
 
     if (command && !e.altKey) {
-      if (key === 'z' && !e.shiftKey && canUndo) {
+      const isZ = key === 'z' || e.code === 'KeyZ'
+      const isY = key === 'y' || e.code === 'KeyY'
+      if (isZ && !e.shiftKey && canUndo) {
         e.preventDefault()
         undo()
-      } else if (((key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey)) && canRedo) {
+      } else if (((isZ && e.shiftKey) || (isY && !e.shiftKey)) && canRedo) {
         e.preventDefault()
         redo()
       }
@@ -131,7 +221,7 @@ export default function App() {
     } else if (key === 'p') {
       e.preventDefault()
       update({ privacy: !preferences.privacy })
-    } else if (e.key >= '1' && e.key <= '9') {
+    } else if (e.key >= '1' && e.key <= '9' && !mobileFocused) {
       const targetPage = workspace.pages[Number(e.key) - 1]
       if (targetPage) {
         e.preventDefault()
@@ -159,11 +249,31 @@ export default function App() {
 
   // Capture quick-add links opened from a Chrome extension, bookmarklet or share sheet.
   useEffect(() => {
-    const draft = parseCaptureUrl(window.location.search, window.location.hash)
-    if (!draft) return
-    window.history.replaceState(null, '', window.location.pathname)
-    open({ kind: 'link', draft })
+    function captureFromLocation() {
+      const draft = parseCaptureUrl(window.location.search, window.location.hash)
+      if (!draft) return
+      window.history.replaceState(null, '', window.location.pathname)
+      open({ kind: 'link', draft })
+    }
+    captureFromLocation()
+    window.addEventListener('hashchange', captureFromLocation)
+    return () => window.removeEventListener('hashchange', captureFromLocation)
   }, [open])
+
+  // Optional tab-close guard so an accidentally closed workspace prompts before leaving.
+  useEffect(() => {
+    const active =
+      preferences.confirmClose === 'always' ||
+      (preferences.confirmClose === 'extension' && window.location.protocol === 'chrome-extension:')
+    if (!active) return
+    function guardClose(event: BeforeUnloadEvent) {
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', guardClose)
+    return () => window.removeEventListener('beforeunload', guardClose)
+  }, [preferences.confirmClose])
 
   // Preload panel chunks when the browser is idle so dialogs open immediately even offline.
   useEffect(() => {
@@ -185,8 +295,37 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [])
 
+  const workspaceStyle: CSSProperties & Record<string, string> = {}
+  if (preferences.density === 'custom') {
+    workspaceStyle['--custom-row-pad'] = preferences.customRowPadding + 'px'
+    workspaceStyle['--custom-card-pad'] = preferences.customCardPadding + 'px'
+    workspaceStyle['--custom-font-scale'] = String(preferences.customFontScale / 100)
+    workspaceStyle['--radius-surface'] = preferences.customRadius + 'px'
+  }
+  if (preferences.customAccent) {
+    workspaceStyle['--color-primary'] = preferences.customAccent
+  }
+  if (preferences.customContrast !== 100) {
+    workspaceStyle['--custom-contrast'] = preferences.customContrast + '%'
+  }
+  if (preferences.customBorderOpacity !== 18) {
+    workspaceStyle['--custom-border-alpha'] = String(preferences.customBorderOpacity / 100)
+  }
+
   return (
-    <div className="workspace" data-glass={preferences.glassMode} data-privacy={preferences.privacy}>
+    <div
+      className="workspace"
+      style={workspaceStyle}
+      data-glass={preferences.glassMode}
+      data-privacy={preferences.privacy}
+      data-super-dark={preferences.superDark}
+      data-density={preferences.density}
+      data-contrast={preferences.highContrast}
+      data-custom-accent={Boolean(preferences.customAccent)}
+      data-mono={preferences.monoFont}
+      data-domains={preferences.showDomains}
+      data-counts={preferences.showCounts}
+    >
       <Backdrop preferences={preferences} />
       <Header dashboard={dashboard} />
       <main>
@@ -201,7 +340,17 @@ export default function App() {
         )}
         <Boards dashboard={dashboard} />
       </main>
-      <Panels dashboard={dashboard} />
+      <Panels
+        dashboard={dashboard}
+        onStartTour={startTour}
+        onMerge={handleMerge}
+        onExported={handleExported}
+      />
+      {tourActive && (
+        <Suspense fallback={null}>
+          <Tour onClose={() => setTourActive(false)} />
+        </Suspense>
+      )}
       {notice && (
         <div className="notification" role="status">
           <span className="success-icon">
@@ -218,7 +367,25 @@ export default function App() {
           </button>
         </div>
       )}
-      {!notice && welcome && !panel && (
+      {!notice && backupDue && !panel && !tourActive && (
+        <div className="notification" role="status">
+          <span className="success-icon">
+            <Download size={15} strokeWidth={2.4} />
+          </span>
+          Time for a local backup
+          <button type="button" onClick={exportScheduledBackup}>
+            Export now
+          </button>
+          <button
+            className="tool"
+            aria-label="Dismiss backup reminder"
+            onClick={() => setBackupDismissed(true)}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {!notice && !backupDue && welcome && !panel && !tourActive && (
         <div className="notification" role="status">
           <span className="success-icon">
             <Compass size={15} strokeWidth={2.4} />

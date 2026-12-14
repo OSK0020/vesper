@@ -1,18 +1,72 @@
 const DEFAULT_WEB_URL = 'http://localhost:5173'
 const MAX_ICON_LENGTH = 128 * 1024
 const ICON_SIZE = 64
+const BADGE_OPEN_TEXT = '●'
+const BADGE_OPEN_COLOR = '#67dfbe'
+const BADGE_OPEN_TEXT_COLOR = '#091a16'
+const TITLE_OPEN = 'Vesper is open · Save tab (Alt+Shift+V)'
+const TITLE_CLOSED = 'Open Vesper / Save tab (Alt+Shift+V)'
 
-function isBundledNewTabBuild() {
-  const manifest = chrome.runtime.getManifest()
-  return Boolean(manifest.chrome_url_overrides?.newtab)
+async function isBundledBuild() {
+  try {
+    const response = await fetch(chrome.runtime.getURL('index.html'))
+    return response.ok
+  } catch {
+    return false
+  }
 }
 
-async function resolveVesperBaseUrl() {
-  const { vesperUrl } = await chrome.storage.sync.get({ vesperUrl: '' })
-  const custom = typeof vesperUrl === 'string' ? vesperUrl.trim().replace(/\/+$/, '') : ''
-  if (custom && /^https?:\/\//i.test(custom)) return custom
-  if (isBundledNewTabBuild()) return chrome.runtime.getURL('index.html')
+async function getSettings() {
+  const stored = await chrome.storage.sync.get({
+    vesperUrl: '',
+    autoOpenOnStartup: true,
+    pinVesperTab: true,
+  })
+  return {
+    vesperUrl: typeof stored.vesperUrl === 'string' ? stored.vesperUrl.trim().replace(/\/+$/, '') : '',
+    autoOpenOnStartup: stored.autoOpenOnStartup !== false,
+    pinVesperTab: stored.pinVesperTab !== false,
+  }
+}
+
+async function resolveVesperBaseUrl(settingsOverride) {
+  const settings = settingsOverride ?? (await getSettings())
+  if (settings.vesperUrl && /^https?:\/\//i.test(settings.vesperUrl)) return settings.vesperUrl
+  if (await isBundledBuild()) return chrome.runtime.getURL('index.html')
   return DEFAULT_WEB_URL
+}
+
+function isVesperTabUrl(tabUrl, baseUrl) {
+  if (typeof tabUrl !== 'string' || !tabUrl) return false
+  if (tabUrl === baseUrl) return true
+  if (!tabUrl.startsWith(baseUrl)) return false
+  const nextChar = tabUrl.charAt(baseUrl.length)
+  return nextChar === '' || nextChar === '/' || nextChar === '#' || nextChar === '?'
+}
+
+async function findVesperTabs(baseUrlOverride) {
+  const baseUrl = baseUrlOverride ?? (await resolveVesperBaseUrl())
+  const tabs = await chrome.tabs.query({})
+  return tabs.filter(tab => isVesperTabUrl(tab.url || tab.pendingUrl || '', baseUrl))
+}
+
+async function syncOpenBadge(excludeTabId) {
+  try {
+    const vesperTabs = (await findVesperTabs()).filter(tab => tab.id !== excludeTabId)
+    if (vesperTabs.length > 0) {
+      await chrome.action.setBadgeBackgroundColor({ color: BADGE_OPEN_COLOR })
+      if (chrome.action.setBadgeTextColor) {
+        await chrome.action.setBadgeTextColor({ color: BADGE_OPEN_TEXT_COLOR })
+      }
+      await chrome.action.setBadgeText({ text: BADGE_OPEN_TEXT })
+      await chrome.action.setTitle({ title: TITLE_OPEN })
+    } else {
+      await chrome.action.setBadgeText({ text: '' })
+      await chrome.action.setTitle({ title: TITLE_CLOSED })
+    }
+  } catch {
+    // Ignore transient errors while the browser is starting up or shutting down.
+  }
 }
 
 function bytesToBase64(bytes) {
@@ -66,48 +120,173 @@ async function captureLocalFavicon(pageUrl, fallbackFaviconUrl) {
   return undefined
 }
 
-async function openInVesper({ url, title, favIconUrl, openerTab }) {
-  if (!url || !/^https?:\/\//i.test(url)) return
-  const [baseUrl, icon] = await Promise.all([
-    resolveVesperBaseUrl(),
-    captureLocalFavicon(url, favIconUrl),
-  ])
+async function focusOrOpenVesper(settingsOverride, baseUrlOverride) {
+  try {
+    const settings = settingsOverride ?? (await getSettings())
+    const baseUrl = baseUrlOverride ?? (await resolveVesperBaseUrl(settings))
+    const existingTabs = await findVesperTabs(baseUrl)
+    const existing = existingTabs.find(tab => tab.pinned) ?? existingTabs[0]
 
-  const params = new URLSearchParams({ url })
-  if (title?.trim()) params.set('title', title.trim())
-  if (icon) params.set('icon', icon)
+    if (existing && typeof existing.id === 'number') {
+      await chrome.tabs.update(existing.id, { active: true })
+      if (typeof existing.windowId === 'number') {
+        await chrome.windows.update(existing.windowId, { focused: true })
+      }
+    } else {
+      await chrome.tabs.create({
+        url: baseUrl,
+        pinned: settings.pinVesperTab,
+        active: true,
+      })
+    }
+  } catch {
+    // Ignore errors when no normal browser window is available.
+  } finally {
+    await syncOpenBadge()
+  }
+}
 
-  const targetUrl = `${baseUrl}#add=${params.toString()}`
-  const createOptions = { url: targetUrl }
-  if (typeof openerTab?.index === 'number') createOptions.index = openerTab.index + 1
-  if (typeof openerTab?.windowId === 'number') createOptions.windowId = openerTab.windowId
-  await chrome.tabs.create(createOptions)
+async function openInVesper({ url, title, favIconUrl }) {
+  try {
+    const settings = await getSettings()
+    const baseUrl = await resolveVesperBaseUrl(settings)
+    if (!url || !/^https?:\/\//i.test(url) || isVesperTabUrl(url, baseUrl)) {
+      await focusOrOpenVesper(settings, baseUrl)
+      return
+    }
+
+    const icon = await captureLocalFavicon(url, favIconUrl)
+    const params = new URLSearchParams({ url })
+    if (title?.trim()) params.set('title', title.trim())
+    if (icon) params.set('icon', icon)
+    const hash = `add=${params.toString()}`
+
+    const existingTabs = await findVesperTabs(baseUrl)
+    const existing = existingTabs.find(tab => tab.pinned) ?? existingTabs[0]
+
+    if (existing && typeof existing.id === 'number') {
+      const target = new URL(existing.url || existing.pendingUrl || baseUrl)
+      target.hash = hash
+      await chrome.tabs.update(existing.id, { url: target.href, active: true })
+      if (typeof existing.windowId === 'number') {
+        await chrome.windows.update(existing.windowId, { focused: true })
+      }
+    } else {
+      const target = new URL(baseUrl)
+      target.hash = hash
+      await chrome.tabs.create({
+        url: target.href,
+        pinned: settings.pinVesperTab,
+        active: true,
+      })
+    }
+  } catch {
+    // Ignore errors when tab/window state changes mid-action.
+  } finally {
+    await syncOpenBadge()
+  }
 }
 
 async function saveActiveTab(tab) {
-  const activeTab = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]
-  if (!activeTab?.url) return
-  await openInVesper({
-    url: activeTab.url,
-    title: activeTab.title,
-    favIconUrl: activeTab.favIconUrl,
-    openerTab: activeTab,
-  })
+  try {
+    const activeTab = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]
+    if (!activeTab?.url || !/^https?:\/\//i.test(activeTab.url)) {
+      await focusOrOpenVesper()
+      return
+    }
+    await openInVesper({
+      url: activeTab.url,
+      title: activeTab.title,
+      favIconUrl: activeTab.favIconUrl,
+    })
+  } catch {
+    await focusOrOpenVesper()
+  }
+}
+
+async function registerContextMenus() {
+  try {
+    await chrome.contextMenus.removeAll()
+    const ignoreError = () => {
+      void chrome.runtime.lastError
+    }
+    chrome.contextMenus.create(
+      {
+        id: 'vesper-save-page',
+        title: 'Save page to Vesper',
+        contexts: ['page'],
+      },
+      ignoreError,
+    )
+    chrome.contextMenus.create(
+      {
+        id: 'vesper-save-link',
+        title: 'Save link to Vesper',
+        contexts: ['link'],
+      },
+      ignoreError,
+    )
+  } catch {
+    // Context menus may already exist during rapid reloads.
+  }
+}
+
+async function ensureVesperAutoOpen() {
+  try {
+    const settings = await getSettings()
+    if (!settings.autoOpenOnStartup) {
+      await syncOpenBadge()
+      return
+    }
+    const baseUrl = await resolveVesperBaseUrl(settings)
+    const existingTabs = await findVesperTabs(baseUrl)
+    if (existingTabs.length === 0) {
+      await chrome.tabs.create({
+        url: baseUrl,
+        pinned: settings.pinVesperTab,
+        active: true,
+      })
+    }
+  } catch {
+    // Ignore if no browser window is ready yet.
+  } finally {
+    await syncOpenBadge()
+  }
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: 'vesper-save-page',
-      title: 'Save page to Vesper',
-      contexts: ['page'],
-    })
-    chrome.contextMenus.create({
-      id: 'vesper-save-link',
-      title: 'Save link to Vesper',
-      contexts: ['link'],
-    })
-  })
+  void (async () => {
+    await registerContextMenus()
+    await ensureVesperAutoOpen()
+  })()
+})
+
+chrome.runtime.onStartup.addListener(() => {
+  void ensureVesperAutoOpen()
+})
+
+chrome.tabs.onCreated.addListener(() => {
+  void syncOpenBadge()
+})
+
+chrome.tabs.onUpdated.addListener((_tabId, changeInfo) => {
+  if (changeInfo.url || changeInfo.status === 'complete') {
+    void syncOpenBadge()
+  }
+})
+
+chrome.tabs.onRemoved.addListener(tabId => {
+  void syncOpenBadge(tabId)
+})
+
+chrome.tabs.onReplaced.addListener(() => {
+  void syncOpenBadge()
+})
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'sync' && changes.vesperUrl) {
+    void syncOpenBadge()
+  }
 })
 
 chrome.action.onClicked.addListener(tab => {
@@ -119,11 +298,10 @@ chrome.commands.onCommand.addListener(command => {
 })
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === 'vesper-save-link' && info.linkUrl) {
+  if (info.menuItemId === 'vesper-save-link' && info.linkUrl && /^https?:\/\//i.test(info.linkUrl)) {
     void openInVesper({
       url: info.linkUrl,
       title: info.selectionText || undefined,
-      openerTab: tab,
     })
   } else if (info.menuItemId === 'vesper-save-page') {
     void saveActiveTab(tab)

@@ -1,23 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, Download, FileJson, RotateCcw, Upload } from 'lucide-react'
+import { CircleAlert, Download, FileJson, GitMerge, RefreshCw, RotateCcw, Upload } from 'lucide-react'
 import { download } from '../ui/download'
+import { hasChromeBookmarksApi, syncChromeBookmarks } from '../workspace/chromeBookmarks'
 import {
+  backupFilename,
   decodeNetscapeBookmarks,
   decodeWorkspace,
   encodeWorkspace,
   isNetscapeBookmarksHtml,
 } from '../workspace/codec'
 import type { Workspace } from '../workspace/model'
+import { mergeWorkspaces, type MergeSummary } from '../workspace/operations'
 
 interface BackupProps {
   workspace: Workspace
   onRestore: (next: Workspace) => void
+  onMerge: (summary: MergeSummary) => void
+  onExported: () => void
   onReset: () => void
 }
 
 type Stage =
-  | { step: 'ready'; returnTo?: 'restore' | 'reset' }
-  | { step: 'reading' | 'exported' }
+  | { step: 'ready'; returnTo?: 'restore' | 'reset'; info?: string }
+  | { step: 'reading' | 'exported' | 'syncing' }
   | { step: 'reset' }
   | { step: 'error'; message: string }
   | { step: 'restore'; fileName: string; next: Workspace }
@@ -54,12 +59,13 @@ function Preview({ fileName, next }: { fileName: string; next: Workspace }) {
   )
 }
 
-export function Backup({ workspace, onRestore, onReset }: BackupProps) {
+export function Backup({ workspace, onRestore, onMerge, onExported, onReset }: BackupProps) {
   const [stage, setStage] = useState<Stage>({ step: 'ready' })
   const fileInput = useRef<HTMLInputElement>(null)
   const requestId = useRef(0)
   const mounted = useRef(true)
-  const reading = stage.step === 'reading'
+  const reading = stage.step === 'reading' || stage.step === 'syncing'
+  const canSyncChrome = hasChromeBookmarksApi()
 
   useEffect(() => {
     mounted.current = true
@@ -72,12 +78,39 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
     requestId.current++
     try {
       const blob = new Blob([encodeWorkspace(workspace)], { type: 'application/json' })
-      download(blob, 'vesper-backup-' + new Date().toISOString().slice(0, 10) + '.json')
+      download(blob, backupFilename())
+      onExported()
       setStage({ step: 'exported' })
     } catch {
       setStage({
         step: 'error',
         message: 'Could not download the backup. Check your browser settings and try again.',
+      })
+    }
+  }
+
+  async function syncFromChrome() {
+    const id = ++requestId.current
+    setStage({ step: 'syncing' })
+    try {
+      const result = await syncChromeBookmarks(workspace)
+      if (!mounted.current || id !== requestId.current) return
+      if (result.addedLinks === 0 && result.addedBoards === 0 && result.addedPages === 0) {
+        setStage({
+          step: 'ready',
+          info:
+            result.skippedDuplicates > 0
+              ? `Already up to date (${result.skippedDuplicates} duplicates skipped).`
+              : 'No new Chrome bookmarks found.',
+        })
+        return
+      }
+      onMerge(result)
+    } catch (error) {
+      if (!mounted.current || id !== requestId.current) return
+      setStage({
+        step: 'error',
+        message: error instanceof Error ? error.message : 'Could not sync Chrome bookmarks.',
       })
     }
   }
@@ -133,9 +166,18 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
             Cancel
           </button>
           {stage.step === 'restore' ? (
-            <button type="button" className="btn btn-primary" onClick={() => onRestore(stage.next)}>
-              Restore workspace
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onMerge(mergeWorkspaces(workspace, stage.next))}
+              >
+                <GitMerge size={15} /> Merge (add new only)
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => onRestore(stage.next)}>
+                Restore workspace
+              </button>
+            </>
           ) : (
             <button type="button" className="btn btn-error" onClick={onReset}>
               Reset
@@ -162,9 +204,9 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
       </div>
       <div className="flex flex-col gap-3 border-y border-base-content/10 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="font-semibold">Restore from a file</h3>
+          <h3 className="font-semibold">Restore or merge from a file</h3>
           <p className="mt-1 text-xs text-base-content/65">
-            Preview a Vesper, LumiList or browser HTML backup.
+            Preview a Vesper, LumiList or browser HTML backup — merge adds only new links without duplicates.
           </p>
         </div>
         <input
@@ -186,10 +228,29 @@ export function Backup({ workspace, onRestore, onReset }: BackupProps) {
           onClick={() => fileInput.current?.click()}
           disabled={reading}
         >
-          {reading ? <span className="loading loading-xs" /> : <Upload size={16} />}
-          {reading ? 'Reading file…' : 'Import JSON'}
+          {stage.step === 'reading' ? <span className="loading loading-xs" /> : <Upload size={16} />}
+          {stage.step === 'reading' ? 'Reading file…' : 'Import JSON'}
         </button>
       </div>
+      {canSyncChrome && (
+        <div className="flex flex-col gap-3 border-b border-base-content/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="font-semibold">Sync Chrome bookmarks</h3>
+            <p className="mt-1 text-xs text-base-content/65">
+              Pull newly added Chrome bookmarks directly into boards with zero duplicates.
+            </p>
+          </div>
+          <button type="button" className="btn" onClick={() => void syncFromChrome()} disabled={reading}>
+            {stage.step === 'syncing' ? <span className="loading loading-xs" /> : <RefreshCw size={15} />}
+            {stage.step === 'syncing' ? 'Syncing…' : 'Sync Chrome'}
+          </button>
+        </div>
+      )}
+      {stage.step === 'ready' && stage.info && (
+        <p role="status" className="text-xs text-success">
+          {stage.info}
+        </p>
+      )}
       {stage.step === 'error' && (
         <p role="alert" className="flex items-start gap-2 text-error">
           <CircleAlert size={16} className="mt-0.5 shrink-0" /> {stage.message}

@@ -7,10 +7,14 @@ import {
   Database,
   FilePenLine,
   ImagePlus,
+  RefreshCw,
   RotateCcw,
+  Search,
   Share2,
+  X,
 } from 'lucide-react'
 import { IconLookup } from './IconLookup'
+import { hasChromeBookmarksApi, syncChromeBookmarks } from '../workspace/chromeBookmarks'
 import { defaultPreferences } from '../workspace/model'
 import type { Dashboard } from '../workspace/useDashboard'
 import { readWallpaper, wallpaperKind, wallpapers } from '../workspace/wallpaper'
@@ -187,11 +191,13 @@ function AppearanceSelect<Value extends string>({
   label,
   value,
   options,
+  disabled,
   onChange,
 }: {
   label: string
   value: Value
-  options: readonly [Value, string][]
+  options: readonly (readonly [Value, string])[]
+  disabled?: boolean
   onChange: (choice: Value) => void
 }) {
   return (
@@ -200,6 +206,7 @@ function AppearanceSelect<Value extends string>({
       <select
         className="select select-sm"
         value={value}
+        disabled={disabled}
         onChange={event => {
           const choice = options[event.currentTarget.selectedIndex]
           if (choice) onChange(choice[0])
@@ -215,86 +222,676 @@ function AppearanceSelect<Value extends string>({
   )
 }
 
+function RangeControl({
+  label,
+  value,
+  min,
+  max,
+  unit,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  unit: string
+  onChange: (next: number) => void
+}) {
+  const style: CSSProperties & { '--level': string } = {
+    '--level': ((value - min) / (max - min)) * 100 + '%',
+  }
+  return (
+    <label className="block space-y-1.5 text-xs">
+      <span className="flex items-center justify-between">
+        <span>{label}</span>
+        <span className="tabular-nums text-base-content/75">
+          {value}
+          {unit}
+        </span>
+      </span>
+      <input
+        type="range"
+        className="range range-xs w-full"
+        aria-label={label}
+        min={min}
+        max={max}
+        value={value}
+        style={style}
+        onChange={e => onChange(e.currentTarget.valueAsNumber)}
+      />
+    </label>
+  )
+}
+
+function SettingToggle({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string
+  description: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span>
+        {label}
+        <small>{description}</small>
+      </span>
+      <input
+        type="checkbox"
+        className="toggle toggle-sm"
+        aria-label={label}
+        checked={checked}
+        onChange={e => onChange(e.target.checked)}
+      />
+    </label>
+  )
+}
+
+type SettingsTab = 'all' | 'appearance' | 'layout' | 'header' | 'behavior' | 'sync' | 'tools'
+
+const settingsTabs: readonly [SettingsTab, string][] = [
+  ['all', 'All'],
+  ['appearance', 'Appearance'],
+  ['layout', 'Layout'],
+  ['header', 'Header'],
+  ['behavior', 'Behavior'],
+  ['sync', 'Backup & Sync'],
+  ['tools', 'Tools'],
+]
+
 export function Settings({
   dashboard,
+  onStartTour,
 }: {
-  dashboard: Pick<Dashboard, 'preferences' | 'open' | 'update' | 'page'>
+  dashboard: Pick<Dashboard, 'workspace' | 'preferences' | 'open' | 'close' | 'update' | 'commit' | 'page'>
+  onStartTour?: () => void
 }) {
-  const { preferences, open, update, page } = dashboard
+  const { workspace, preferences, open, close, update, commit, page } = dashboard
+  const [query, setQuery] = useState('')
+  const [tab, setTab] = useState<SettingsTab>('all')
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [syncState, setSyncState] = useState<{
+    busy: boolean
+    message?: string
+    error?: string
+  }>({ busy: false })
+  const canDirectSync = hasChromeBookmarksApi()
+  const mobilePageOptions = workspace.pages.map(p => [p.id, p.name] as const)
+
+  async function runDirectChromeSync() {
+    if (!canDirectSync) {
+      open({ kind: 'backup' })
+      return
+    }
+    setSyncState({ busy: true })
+    try {
+      const result = await syncChromeBookmarks(workspace)
+      if (result.addedLinks === 0 && result.addedBoards === 0 && result.addedPages === 0) {
+        setSyncState({
+          busy: false,
+          message:
+            result.skippedDuplicates > 0
+              ? `Already up to date (${result.skippedDuplicates} existing bookmarks skipped).`
+              : 'No new Chrome bookmarks found.',
+        })
+        return
+      }
+      const message =
+        result.skippedDuplicates > 0
+          ? `Synced ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'} (${result.skippedDuplicates} duplicates skipped)`
+          : `Synced ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'}`
+      commit(result.workspace, message)
+      setSyncState({ busy: false, message })
+    } catch (error) {
+      setSyncState({
+        busy: false,
+        error: error instanceof Error ? error.message : 'Could not sync Chrome bookmarks.',
+      })
+    }
+  }
+  const selectedMobilePageId =
+    workspace.pages.find(p => p.id === preferences.mobilePageId)?.id ?? workspace.pages[0]?.id ?? ''
+
+  const normalized = query.trim().toLowerCase()
+  const matches = (section: Exclude<SettingsTab, 'all'>, keywords: string) => {
+    if (normalized) return keywords.toLowerCase().includes(normalized)
+    return tab === 'all' || tab === section
+  }
+
+  const showWallpaper = matches(
+    'appearance',
+    'wallpaper dusk night ocean slate image blur opacity background',
+  )
+  const showSuperDark = matches('appearance', 'super dark minimal black hacker theme')
+  const showCustomAccent = matches('appearance', 'custom accent color theme primary picker')
+  const showCardsClock = matches(
+    'appearance',
+    'cards crystal frosted solid brightness dim normal bright clock 12 24 hidden',
+  )
+  const showAppearance = showWallpaper || showSuperDark || showCustomAccent || showCardsClock
+
+  const showDensity = matches('layout', 'density comfortable compact ultra custom spacing padding font scale')
+  const showContrast = matches('layout', 'high contrast borders visibility readability')
+  const showMono = matches('layout', 'monospace font code hacker typeface')
+  const showDomains = matches('layout', 'show domains hostnames urls')
+  const showCounts = matches('layout', 'show link counts board totals numbers')
+  const showLayout = showDensity || showContrast || showMono || showDomains || showCounts
+
+  const showGreeting = matches('header', 'greeting welcome morning evening display name header')
+  const showHeader = showGreeting
+
+  const showCloseWarning = matches('behavior', 'tab close warning beforeunload confirm storage')
+  const showMobile = matches('behavior', 'mobile single page phone')
+  const showPrivacy = matches('behavior', 'privacy blur hide reveal links')
+  const showBehavior = showCloseWarning || showMobile || showPrivacy
+
+  const showBackupSchedule = matches(
+    'sync',
+    'backup reminder schedule auto export interval days sync chrome bookmarks merge import restore',
+  )
+  const showSync = showBackupSchedule
+
+  const showTools = matches(
+    'tools',
+    'edit page command palette share card png quick guide live tour reset settings defaults logos',
+  )
+  const hasAnyResult = showAppearance || showLayout || showHeader || showBehavior || showSync || showTools
+
+  if (confirmReset) {
+    return (
+      <div className="space-y-6 text-sm">
+        <div className="space-y-2">
+          <h3 className="font-semibold">Reset all settings?</h3>
+          <p className="text-base-content/70">
+            Appearance, layout, Super Dark, greeting, mobile and backup reminder preferences will return to
+            their defaults. Your pages, boards and bookmarks will stay untouched.
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" autoFocus className="btn btn-ghost" onClick={() => setConfirmReset(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-error"
+            onClick={() => {
+              commit({ ...workspace, preferences: { ...defaultPreferences } }, 'Settings reset to defaults')
+              setConfirmReset(false)
+              close()
+            }}
+          >
+            Reset settings
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="settings">
-      <Wallpaper preferences={preferences} update={update} />
-      <div className="appearance-options grid grid-cols-3 gap-2">
-        <AppearanceSelect
-          label="Cards"
-          value={preferences.glassMode}
-          options={[
-            ['crystal', 'Crystal'],
-            ['frosted', 'Frosted'],
-            ['solid', 'Solid'],
-          ]}
-          onChange={glassMode => update({ glassMode })}
-        />
-        <AppearanceSelect
-          label="Brightness"
-          value={preferences.brightnessMode}
-          options={[
-            ['dim', 'Dim'],
-            ['normal', 'Normal'],
-            ['luminous', 'Bright'],
-          ]}
-          onChange={brightnessMode => update({ brightnessMode })}
-        />
-        <AppearanceSelect
-          label="Clock"
-          value={preferences.clock}
-          options={[
-            ['12h', '12 hour'],
-            ['24h', '24 hour'],
-            ['hidden', 'Hidden'],
-          ]}
-          onChange={clock => update({ clock })}
-        />
+      <div className="space-y-2.5 pb-1">
+        <div className="relative flex items-center">
+          <Search size={15} className="pointer-events-none absolute left-3 text-base-content/50" />
+          <input
+            type="search"
+            className="input input-sm w-full pl-9 pr-8"
+            aria-label="Search settings"
+            placeholder="Search settings…"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="tool absolute right-1"
+              aria-label="Clear settings search"
+              onClick={() => setQuery('')}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        {!normalized && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Settings categories">
+            {settingsTabs.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={tab === id ? 'btn btn-xs btn-primary' : 'btn btn-xs btn-ghost'}
+                aria-pressed={tab === id}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      <label className="flex items-center justify-between gap-3">
-        <span>
-          Privacy blur<small>Reveal links on hover or keyboard focus.</small>
-        </span>
-        <input
-          type="checkbox"
-          className="toggle toggle-sm"
-          checked={preferences.privacy}
-          onChange={e => update({ privacy: e.target.checked })}
-        />
-      </label>
-      <IconLookup page={page} />
-      <div className="actions">
-        <button onClick={() => open({ kind: 'page', page })}>
-          <FilePenLine />
-          Edit current page
-          <ChevronRight />
-        </button>
-        <button onClick={() => open({ kind: 'commands' })}>
-          <Command />
-          Command palette
-          <ChevronRight />
-        </button>
-        <button onClick={() => open({ kind: 'backup' })}>
-          <Database />
-          Backup and restore
-          <ChevronRight />
-        </button>
-        <button onClick={() => open({ kind: 'share' })}>
-          <Share2 />
-          Share card
-          <ChevronRight />
-        </button>
-        <button onClick={() => open({ kind: 'guide' })}>
-          <Compass />
-          Quick guide
-          <ChevronRight />
-        </button>
-      </div>
+
+      {!hasAnyResult && (
+        <p className="py-6 text-center text-xs text-base-content/60" role="status">
+          No settings match “{query.trim()}”.
+        </p>
+      )}
+
+      {showAppearance && (
+        <section className="space-y-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">Appearance</h3>
+          {showWallpaper && <Wallpaper preferences={preferences} update={update} />}
+          {showSuperDark && (
+            <SettingToggle
+              label="Super Dark"
+              description="Ultra-minimal pure black mode with no wallpaper or blur."
+              checked={preferences.superDark}
+              onChange={superDark => update({ superDark })}
+            />
+          )}
+          {showCustomAccent && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <span>
+                  Custom accent color
+                  <small>Recolor buttons, active tabs, sliders and toggles.</small>
+                </span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    aria-label="Custom accent color"
+                    className="h-8 w-10 cursor-pointer rounded border border-base-content/25 bg-transparent p-0.5"
+                    value={preferences.customAccent || '#c4b2ff'}
+                    onChange={e => update({ customAccent: e.target.value })}
+                  />
+                  {preferences.customAccent && (
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ghost"
+                      onClick={() => update({ customAccent: '' })}
+                    >
+                      Default
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {['#c4b2ff', '#67dfbe', '#81bafa', '#ff9dbe', '#ffb681', '#f5d777', '#ff808c', '#ffffff'].map(
+                  hex => (
+                    <button
+                      key={hex}
+                      type="button"
+                      aria-label={'Accent ' + hex}
+                      aria-pressed={(preferences.customAccent || '#c4b2ff').toLowerCase() === hex}
+                      className="swatch"
+                      style={{ background: hex }}
+                      onClick={() => update({ customAccent: hex === '#c4b2ff' ? '' : hex })}
+                    >
+                      {(preferences.customAccent || '#c4b2ff').toLowerCase() === hex && (
+                        <Check size={14} strokeWidth={3} />
+                      )}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+          )}
+          {showCardsClock && (
+            <div className="appearance-options grid grid-cols-3 gap-2">
+              <AppearanceSelect
+                label="Cards"
+                value={preferences.glassMode}
+                options={[
+                  ['crystal', 'Crystal'],
+                  ['frosted', 'Frosted'],
+                  ['solid', 'Solid'],
+                ]}
+                onChange={glassMode => update({ glassMode })}
+              />
+              <AppearanceSelect
+                label="Brightness"
+                value={preferences.brightnessMode}
+                options={[
+                  ['dim', 'Dim'],
+                  ['normal', 'Normal'],
+                  ['luminous', 'Bright'],
+                ]}
+                onChange={brightnessMode => update({ brightnessMode })}
+              />
+              <AppearanceSelect
+                label="Clock"
+                value={preferences.clock}
+                options={[
+                  ['12h', '12 hour'],
+                  ['24h', '24 hour'],
+                  ['hidden', 'Hidden'],
+                ]}
+                onChange={clock => update({ clock })}
+              />
+            </div>
+          )}
+        </section>
+      )}
+
+      {showLayout && (
+        <section className="space-y-3 border-t border-base-content/10 pt-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
+            Layout &amp; Minimal
+          </h3>
+          {showDensity && (
+            <div className="space-y-3">
+              <AppearanceSelect
+                label="Density"
+                value={preferences.density}
+                options={[
+                  ['comfortable', 'Comfortable'],
+                  ['compact', 'Compact'],
+                  ['ultra', 'Ultra compact'],
+                  ['custom', 'Custom…'],
+                ]}
+                onChange={density => update({ density })}
+              />
+              {preferences.density === 'custom' && (
+                <div className="grid gap-3 rounded-box bg-base-200 p-3.5">
+                  <RangeControl
+                    label="Row spacing"
+                    value={preferences.customRowPadding}
+                    min={1}
+                    max={16}
+                    unit="px"
+                    onChange={customRowPadding => update({ customRowPadding })}
+                  />
+                  <RangeControl
+                    label="Card padding"
+                    value={preferences.customCardPadding}
+                    min={4}
+                    max={28}
+                    unit="px"
+                    onChange={customCardPadding => update({ customCardPadding })}
+                  />
+                  <RangeControl
+                    label="Text scale"
+                    value={preferences.customFontScale}
+                    min={80}
+                    max={120}
+                    unit="%"
+                    onChange={customFontScale => update({ customFontScale })}
+                  />
+                  <RangeControl
+                    label="Card corners"
+                    value={preferences.customRadius}
+                    min={0}
+                    max={28}
+                    unit="px"
+                    onChange={customRadius => update({ customRadius })}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+          {showContrast && (
+            <div className="space-y-3">
+              <SettingToggle
+                label="High contrast"
+                description="Boost text brightness and border definition for maximum clarity."
+                checked={preferences.highContrast}
+                onChange={highContrast => update({ highContrast })}
+              />
+              <div className="grid gap-3 rounded-box bg-base-200 p-3.5">
+                <RangeControl
+                  label="Custom contrast"
+                  value={preferences.customContrast}
+                  min={85}
+                  max={140}
+                  unit="%"
+                  onChange={customContrast => update({ customContrast })}
+                />
+                <RangeControl
+                  label="Border strength"
+                  value={preferences.customBorderOpacity}
+                  min={10}
+                  max={60}
+                  unit="%"
+                  onChange={customBorderOpacity => update({ customBorderOpacity })}
+                />
+              </div>
+            </div>
+          )}
+          {showMono && (
+            <SettingToggle
+              label="Monospace font"
+              description="Use a clean monospace typeface across boards and links."
+              checked={preferences.monoFont}
+              onChange={monoFont => update({ monoFont })}
+            />
+          )}
+          {showDomains && (
+            <SettingToggle
+              label="Show domains"
+              description="Display website hostnames next to bookmark titles."
+              checked={preferences.showDomains}
+              onChange={showDomains => update({ showDomains })}
+            />
+          )}
+          {showCounts && (
+            <SettingToggle
+              label="Show link counts"
+              description="Display board counts and page bookmark totals."
+              checked={preferences.showCounts}
+              onChange={showCounts => update({ showCounts })}
+            />
+          )}
+        </section>
+      )}
+
+      {showHeader && (
+        <section className="space-y-3 border-t border-base-content/10 pt-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">Header</h3>
+          <SettingToggle
+            label="Greeting"
+            description="Show a calm time-of-day greeting in the header."
+            checked={preferences.showGreeting}
+            onChange={showGreeting => update({ showGreeting })}
+          />
+          <label className="block">
+            <span className="mb-1.5 block">Display name</span>
+            <input
+              type="text"
+              className="input input-sm"
+              aria-label="Display name"
+              placeholder="Optional name"
+              maxLength={40}
+              value={preferences.greetingName}
+              onChange={e => update({ greetingName: e.target.value })}
+            />
+          </label>
+        </section>
+      )}
+
+      {showBehavior && (
+        <section className="space-y-3 border-t border-base-content/10 pt-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
+            Privacy &amp; Behavior
+          </h3>
+          {showPrivacy && (
+            <SettingToggle
+              label="Privacy blur"
+              description="Reveal links on hover or keyboard focus."
+              checked={preferences.privacy}
+              onChange={privacy => update({ privacy })}
+            />
+          )}
+          {showCloseWarning && (
+            <div>
+              <AppearanceSelect
+                label="Tab close warning"
+                value={preferences.confirmClose}
+                options={[
+                  ['extension', 'Extension tab'],
+                  ['always', 'Always'],
+                  ['off', 'Off'],
+                ]}
+                onChange={confirmClose => update({ confirmClose })}
+              />
+              <small>Changes are always saved locally in browser storage.</small>
+            </div>
+          )}
+          {showMobile && (
+            <>
+              <SettingToggle
+                label="Mobile single-page mode"
+                description="Keep mobile focused on one page while preserving all pages."
+                checked={preferences.mobileSinglePage}
+                onChange={mobileSinglePage => update({ mobileSinglePage })}
+              />
+              {mobilePageOptions.length > 0 && (
+                <AppearanceSelect
+                  label="Mobile page"
+                  value={selectedMobilePageId}
+                  disabled={!preferences.mobileSinglePage}
+                  options={mobilePageOptions}
+                  onChange={mobilePageId => update({ mobilePageId })}
+                />
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {showSync && (
+        <section className="space-y-4 border-t border-base-content/10 pt-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
+            Backup &amp; Sync
+          </h3>
+          <div className="space-y-2.5 rounded-box bg-base-200 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-medium text-sm">Sync Chrome bookmarks</p>
+                <small>
+                  {canDirectSync
+                    ? 'Pulls all your Chrome bookmark folders into Vesper boards — adds only new links with zero duplicates.'
+                    : 'Inside the Vesper Chrome Extension this pulls all Chrome bookmarks in 1 click. On the web, import & merge your Chrome HTML export.'}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={syncState.busy}
+                onClick={() => void runDirectChromeSync()}
+              >
+                {syncState.busy ? <span className="loading loading-xs" /> : <RefreshCw size={15} />}
+                {syncState.busy ? 'Syncing…' : canDirectSync ? 'Sync Chrome now' : 'Import & merge bookmarks'}
+              </button>
+            </div>
+            {syncState.message && (
+              <p role="status" className="text-xs text-success">
+                {syncState.message}
+              </p>
+            )}
+            {syncState.error && (
+              <p role="alert" className="text-xs text-error">
+                {syncState.error}
+              </p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <AppearanceSelect
+              label="Backup reminder"
+              value={
+                preferences.backupIntervalDays === 0 ||
+                preferences.backupIntervalDays === 7 ||
+                preferences.backupIntervalDays === 14 ||
+                preferences.backupIntervalDays === 30
+                  ? (String(preferences.backupIntervalDays) as '0' | '7' | '14' | '30')
+                  : 'custom'
+              }
+              options={[
+                ['0', 'Off'],
+                ['7', 'Every 7 days'],
+                ['14', 'Every 14 days'],
+                ['30', 'Every 30 days'],
+                ['custom', 'Custom…'],
+              ]}
+              onChange={value => update({ backupIntervalDays: value === 'custom' ? 3 : Number(value) })}
+            />
+            {preferences.backupIntervalDays > 0 && ![7, 14, 30].includes(preferences.backupIntervalDays) && (
+              <label className="flex items-center justify-between gap-3 text-xs">
+                <span>Every N days (1–365)</span>
+                <input
+                  type="number"
+                  className="input input-sm w-24"
+                  aria-label="Custom backup interval days"
+                  min={1}
+                  max={365}
+                  value={preferences.backupIntervalDays}
+                  onChange={e => {
+                    const days = Math.max(1, Math.min(365, Math.round(Number(e.target.value) || 1)))
+                    update({ backupIntervalDays: days })
+                  }}
+                />
+              </label>
+            )}
+            <small>
+              {preferences.lastBackupAt
+                ? 'Last local backup: ' + new Date(preferences.lastBackupAt).toLocaleDateString()
+                : 'Prompts you to export a dated JSON copy directly to your device.'}
+            </small>
+          </div>
+          <div className="actions">
+            <button onClick={() => open({ kind: 'backup' })}>
+              <Database />
+              Backup and restore
+              <ChevronRight />
+            </button>
+          </div>
+          <small>
+            Export dated backups, merge files without duplicates, or sync Chrome bookmarks directly from the
+            extension.
+          </small>
+        </section>
+      )}
+
+      {showTools && (
+        <section className="space-y-3 border-t border-base-content/10 pt-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">Tools</h3>
+          <IconLookup page={page} />
+          <div className="actions">
+            <button onClick={() => open({ kind: 'page', page })}>
+              <FilePenLine />
+              Edit current page
+              <ChevronRight />
+            </button>
+            <button onClick={() => open({ kind: 'commands' })}>
+              <Command />
+              Command palette
+              <ChevronRight />
+            </button>
+            <button onClick={() => open({ kind: 'share' })}>
+              <Share2 />
+              Share card
+              <ChevronRight />
+            </button>
+            <button onClick={() => open({ kind: 'guide' })}>
+              <Compass />
+              Quick guide
+              <ChevronRight />
+            </button>
+            {onStartTour && (
+              <button onClick={onStartTour}>
+                <Compass />
+                Live interactive tour
+                <ChevronRight />
+              </button>
+            )}
+            <button type="button" onClick={() => setConfirmReset(true)}>
+              <RotateCcw />
+              Reset all settings
+              <ChevronRight />
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

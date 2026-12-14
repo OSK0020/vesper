@@ -1,23 +1,50 @@
 const form = document.getElementById('form')
-const input = document.getElementById('url')
+const urlInput = document.getElementById('url')
+const autoOpenInput = document.getElementById('autoOpenOnStartup')
+const pinTabInput = document.getElementById('pinVesperTab')
 const status = document.getElementById('status')
 
 async function load() {
-  const { vesperUrl } = await chrome.storage.sync.get({ vesperUrl: '' })
-  if (input instanceof HTMLInputElement) input.value = typeof vesperUrl === 'string' ? vesperUrl : ''
+  const { vesperUrl, autoOpenOnStartup, pinVesperTab } = await chrome.storage.sync.get({
+    vesperUrl: '',
+    autoOpenOnStartup: true,
+    pinVesperTab: true,
+  })
+  if (urlInput instanceof HTMLInputElement) {
+    urlInput.value = typeof vesperUrl === 'string' ? vesperUrl : ''
+  }
+  if (autoOpenInput instanceof HTMLInputElement) {
+    autoOpenInput.checked = autoOpenOnStartup !== false
+  }
+  if (pinTabInput instanceof HTMLInputElement) {
+    pinTabInput.checked = pinVesperTab !== false
+  }
 }
 
 form?.addEventListener('submit', async event => {
   event.preventDefault()
-  if (!(input instanceof HTMLInputElement) || !status) return
-  const raw = input.value.trim().replace(/\/+$/, '')
+  if (
+    !(urlInput instanceof HTMLInputElement) ||
+    !(autoOpenInput instanceof HTMLInputElement) ||
+    !(pinTabInput instanceof HTMLInputElement) ||
+    !status
+  ) {
+    return
+  }
+
+  const raw = urlInput.value.trim().replace(/\/+$/, '')
   if (raw && !/^https?:\/\/[^/\s]+/i.test(raw)) {
     status.textContent = 'Enter a valid http:// or https:// URL.'
     status.className = 'error'
     return
   }
-  await chrome.storage.sync.set({ vesperUrl: raw })
-  status.textContent = raw ? 'Saved.' : 'Reset to default.'
+
+  await chrome.storage.sync.set({
+    vesperUrl: raw,
+    autoOpenOnStartup: autoOpenInput.checked,
+    pinVesperTab: pinTabInput.checked,
+  })
+  status.textContent = 'Saved.'
   status.className = ''
 })
 

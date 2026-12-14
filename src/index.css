@@ -3,6 +3,7 @@
 @import './styles/workspace.css';
 @import './styles/boards.css';
 @import './styles/dialogs.css';
+@import './styles/super-dark.css';
 
 @source "./features";
 @source "./ui";
