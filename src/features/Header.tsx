@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type RefObject } from 'react'
-import { Command, Eye, EyeOff, Plus, Search, Settings, Share2, X } from 'lucide-react'
+import { Command, Eye, EyeOff, Plus, Search, Settings, Share2, Star, X } from 'lucide-react'
 import { SymbolIcon } from '../ui/Icons'
 import { timeGreeting } from '../workspace/greeting'
 import type { Dashboard } from '../workspace/useDashboard'
@@ -44,6 +44,16 @@ export function Header({ dashboard }: { dashboard: Dashboard }) {
         </nav>
       )}
       <div className="tools ml-auto flex items-center">
+        <a
+          href="https://github.com/OSK0020/vesper"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="tool"
+          title="Star Vesper on GitHub"
+          aria-label="Star Vesper on GitHub"
+        >
+          <Star size={18} />
+        </a>
         <button
           type="button"
           className="tool"

@@ -7,6 +7,7 @@ import {
   File,
   LayoutGrid,
   Link2,
+  RefreshCw,
   Settings2,
   Share2,
   Undo2,
@@ -17,8 +18,10 @@ import { Header, Masthead } from './features/Header'
 import { Boards } from './features/Boards'
 import { Dialog } from './ui/Dialog'
 import { download } from './ui/download'
+import { setOnlineFaviconsEnabled } from './ui/onlineFavicon'
 import { parseCaptureUrl, parsePastedUrl } from './workspace/capture'
-import { backupFilename, encodeWorkspace, isBackupDue } from './workspace/codec'
+import { hasChromeBookmarksApi, syncChromeBookmarks } from './workspace/chromeBookmarks'
+import { backupFilename, encodeWorkspace, isBackupDue, isChromeSyncDue } from './workspace/codec'
 import type { MergeSummary } from './workspace/operations'
 import { useDashboard, type Dashboard } from './workspace/useDashboard'
 
@@ -138,7 +141,9 @@ export default function App() {
   const input = useRef<HTMLInputElement>(null)
   const [tourActive, setTourActive] = useState(false)
   const [backupDismissed, setBackupDismissed] = useState(false)
+  const [syncDismissed, setSyncDismissed] = useState(false)
   const backupDue = !backupDismissed && isBackupDue(preferences)
+  const chromeSyncDue = !syncDismissed && hasChromeBookmarksApi() && isChromeSyncDue(preferences)
 
   function startTour() {
     dismissWelcome()
@@ -159,6 +164,35 @@ export default function App() {
       notify({ message: 'Local backup downloaded' })
     } catch {
       notify({ message: 'Could not download backup' })
+    }
+  }
+
+  async function runScheduledChromeSync() {
+    setSyncDismissed(true)
+    const nowIso = new Date().toISOString()
+    try {
+      const result = await syncChromeBookmarks(workspace)
+      if (result.addedLinks === 0 && result.addedBoards === 0 && result.addedPages === 0) {
+        update({ lastChromeSyncAt: nowIso })
+        notify({
+          message:
+            result.scannedLinks === 0
+              ? 'Chrome returned 0 bookmarks'
+              : `Chrome bookmarks up to date (${result.scannedLinks} checked)`,
+        })
+        return
+      }
+      const nextWorkspace = {
+        ...result.workspace,
+        preferences: { ...result.workspace.preferences, lastChromeSyncAt: nowIso },
+      }
+      const label =
+        result.skippedDuplicates > 0
+          ? `Synced ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'} from Chrome (${result.skippedDuplicates} already saved)`
+          : `Synced ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'} from Chrome`
+      commit(nextWorkspace, label)
+    } catch {
+      notify({ message: 'Could not sync Chrome bookmarks' })
     }
   }
 
@@ -237,6 +271,10 @@ export default function App() {
     e.preventDefault()
     open({ kind: 'link', draft })
   })
+
+  useEffect(() => {
+    setOnlineFaviconsEnabled(preferences.onlineFavicons)
+  }, [preferences.onlineFavicons])
 
   useEffect(() => {
     document.addEventListener('keydown', shortcut)
@@ -385,7 +423,25 @@ export default function App() {
           </button>
         </div>
       )}
-      {!notice && !backupDue && welcome && !panel && !tourActive && (
+      {!notice && !backupDue && chromeSyncDue && !panel && !tourActive && (
+        <div className="notification" role="status">
+          <span className="success-icon">
+            <RefreshCw size={15} strokeWidth={2.4} />
+          </span>
+          Time to sync Chrome bookmarks
+          <button type="button" onClick={() => void runScheduledChromeSync()}>
+            Sync now
+          </button>
+          <button
+            className="tool"
+            aria-label="Dismiss Chrome sync reminder"
+            onClick={() => setSyncDismissed(true)}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {!notice && !backupDue && !chromeSyncDue && welcome && !panel && !tourActive && (
         <div className="notification" role="status">
           <span className="success-icon">
             <Compass size={15} strokeWidth={2.4} />

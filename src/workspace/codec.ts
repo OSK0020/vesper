@@ -125,6 +125,7 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
       typeof remoteIcons === 'boolean',
     'Invalid workspace preferences.',
   )
+  const onlineFavicons = optionalBoolean(raw.onlineFavicons, defaultPreferences.onlineFavicons)
   const superDark = optionalBoolean(raw.superDark, defaultPreferences.superDark)
   const density = optionalChoice(
     raw.density,
@@ -183,6 +184,13 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     defaultPreferences.backupIntervalDays,
   )
   const lastBackupAt = optionalString(raw.lastBackupAt, defaultPreferences.lastBackupAt)
+  const chromeSyncIntervalDays = optionalNumberRange(
+    raw.chromeSyncIntervalDays,
+    0,
+    365,
+    defaultPreferences.chromeSyncIntervalDays,
+  )
+  const lastChromeSyncAt = optionalString(raw.lastChromeSyncAt, defaultPreferences.lastChromeSyncAt)
 
   return {
     glassMode,
@@ -192,6 +200,7 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     wallpaper,
     privacy,
     remoteIcons: false,
+    onlineFavicons,
     blur: clamp(blur, 0, 32),
     opacity: clamp(opacity, 10, 100),
     superDark,
@@ -214,6 +223,8 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     mobilePageId,
     backupIntervalDays,
     lastBackupAt,
+    chromeSyncIntervalDays,
+    lastChromeSyncAt,
   }
 }
 
@@ -484,4 +495,12 @@ export function decodeNetscapeBookmarks(html: string, preferences = defaultPrefe
     preferences: { ...preferences, remoteIcons: false },
     pages: [{ id: homeId, name: 'Home', icon: 'home', boards: Array.from(boards.values()) }],
   }
+}
+
+export function isChromeSyncDue(preferences: Preferences, now = Date.now()): boolean {
+  if (!preferences.chromeSyncIntervalDays || preferences.chromeSyncIntervalDays <= 0) return false
+  if (!preferences.lastChromeSyncAt) return true
+  const last = Date.parse(preferences.lastChromeSyncAt)
+  if (!Number.isFinite(last)) return true
+  return now - last >= preferences.chromeSyncIntervalDays * 24 * 60 * 60 * 1000
 }

@@ -137,6 +137,9 @@ test('drafts and saved domains stay local across reload and privacy changes', as
     },
   )
   await page.goto('/')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('checkbox', { name: 'Online site logos' }).uncheck()
+  await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Add link', exact: true }).click()
   await page.getByLabel('URL', { exact: true }).fill('https://example.org/article?q=fixture')
   await expect(page.getByRole('dialog').locator('.site-icon')).toHaveText('E')
@@ -166,7 +169,7 @@ test('previously enabled lookups and imported icon addresses cannot trigger requ
     exportType: 'vesper-full-workspace-backup',
     exportVersion: 3,
     ...sample,
-    preferences: { ...sample.preferences, remoteIcons: true },
+    preferences: { ...sample.preferences, remoteIcons: true, onlineFavicons: false },
     pages: sample.pages.map(item => ({
       ...item,
       boards: item.boards.map(board => ({
@@ -204,7 +207,7 @@ test('broken embedded logos fall back to the bundled logo or initial', async ({ 
   await page.addInitScript(() => {
     const icon = 'data:image/png;base64,AA=='
     const links = [
-      { title: 'Example', url: 'https://example.org/', icon },
+      { title: 'Example', url: 'https://example.invalid/', icon },
       { title: 'Source', url: 'https://github.com/', icon },
     ]
     localStorage.setItem('vesper_bookmarks_data', JSON.stringify(links))

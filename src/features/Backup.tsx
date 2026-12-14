@@ -62,10 +62,51 @@ function Preview({ fileName, next }: { fileName: string; next: Workspace }) {
 export function Backup({ workspace, onRestore, onMerge, onExported, onReset }: BackupProps) {
   const [stage, setStage] = useState<Stage>({ step: 'ready' })
   const fileInput = useRef<HTMLInputElement>(null)
+  const mergeInput = useRef<HTMLInputElement>(null)
   const requestId = useRef(0)
   const mounted = useRef(true)
   const reading = stage.step === 'reading' || stage.step === 'syncing'
   const canSyncChrome = hasChromeBookmarksApi()
+
+  async function mergeFileDirect(file: File) {
+    const id = ++requestId.current
+    if (file.size > 16 * 1024 * 1024) {
+      setStage({ step: 'error', message: 'Choose a bookmarks file up to 16 MB.' })
+      return
+    }
+    setStage({ step: 'reading' })
+    try {
+      const raw = await file.text()
+      const isHtml = /\.html?$/i.test(file.name) || isNetscapeBookmarksHtml(raw)
+      const incoming = isHtml
+        ? decodeNetscapeBookmarks(raw, workspace.preferences)
+        : decodeWorkspace(JSON.parse(raw) as unknown, workspace.preferences)
+      if (!mounted.current || id !== requestId.current) return
+      const result = mergeWorkspaces(workspace, incoming)
+      if (result.addedLinks === 0 && result.addedBoards === 0 && result.addedPages === 0) {
+        setStage({
+          step: 'ready',
+          info:
+            result.skippedDuplicates > 0
+              ? `Already up to date (${result.skippedDuplicates} duplicates skipped).`
+              : 'No new bookmarks found in this file.',
+        })
+        return
+      }
+      onMerge(result)
+    } catch (error) {
+      if (!mounted.current || id !== requestId.current) return
+      setStage({
+        step: 'error',
+        message:
+          error instanceof SyntaxError
+            ? 'Invalid file. Choose a Chrome HTML bookmarks export or Vesper JSON.'
+            : error instanceof Error
+              ? error.message
+              : 'Could not merge this file.',
+      })
+    }
+  }
 
   useEffect(() => {
     mounted.current = true
@@ -99,9 +140,9 @@ export function Backup({ workspace, onRestore, onMerge, onExported, onReset }: B
         setStage({
           step: 'ready',
           info:
-            result.skippedDuplicates > 0
-              ? `Already up to date (${result.skippedDuplicates} duplicates skipped).`
-              : 'No new Chrome bookmarks found.',
+            result.scannedLinks === 0
+              ? 'Chrome returned 0 bookmarks in this browser profile.'
+              : `Scanned ${result.scannedLinks} Chrome bookmarks — all ${result.skippedDuplicates} are already on this page.`,
         })
         return
       }
@@ -190,6 +231,9 @@ export function Backup({ workspace, onRestore, onMerge, onExported, onReset }: B
 
   return (
     <div className="space-y-4 text-sm">
+      <p className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
+        Export &amp; Import Full Backup
+      </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="font-semibold">Save a copy</h3>
@@ -204,9 +248,9 @@ export function Backup({ workspace, onRestore, onMerge, onExported, onReset }: B
       </div>
       <div className="flex flex-col gap-3 border-y border-base-content/10 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="font-semibold">Restore or merge from a file</h3>
+          <h3 className="font-semibold">Restore from backup file</h3>
           <p className="mt-1 text-xs text-base-content/65">
-            Preview a Vesper, LumiList or browser HTML backup — merge adds only new links without duplicates.
+            Preview a Vesper or LumiList JSON backup and restore your full workspace.
           </p>
         </div>
         <input
@@ -232,20 +276,54 @@ export function Backup({ workspace, onRestore, onMerge, onExported, onReset }: B
           {stage.step === 'reading' ? 'Reading file…' : 'Import JSON'}
         </button>
       </div>
-      {canSyncChrome && (
-        <div className="flex flex-col gap-3 border-b border-base-content/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="font-semibold">Sync Chrome bookmarks</h3>
+      <div className="space-y-3 border-b border-base-content/10 pb-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
+          Pull &amp; Merge Bookmarks (No Duplicates)
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-semibold">Merge new bookmarks</h3>
             <p className="mt-1 text-xs text-base-content/65">
-              Pull newly added Chrome bookmarks directly into boards with zero duplicates.
+              {canSyncChrome
+                ? 'Pull directly from Chrome or merge a browser HTML export — keeps all existing boards intact.'
+                : 'Merge a browser HTML bookmarks export without replacing your workspace or adding duplicates.'}
             </p>
           </div>
-          <button type="button" className="btn" onClick={() => void syncFromChrome()} disabled={reading}>
-            {stage.step === 'syncing' ? <span className="loading loading-xs" /> : <RefreshCw size={15} />}
-            {stage.step === 'syncing' ? 'Syncing…' : 'Sync Chrome'}
-          </button>
+          <input
+            hidden
+            ref={mergeInput}
+            type="file"
+            accept=".html,.htm,.json,text/html,application/json"
+            aria-label="Merge bookmarks file"
+            onChange={event => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              if (file) void mergeFileDirect(file)
+            }}
+          />
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {canSyncChrome && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void syncFromChrome()}
+                disabled={reading}
+              >
+                {stage.step === 'syncing' ? <span className="loading loading-xs" /> : <RefreshCw size={15} />}
+                {stage.step === 'syncing' ? 'Syncing…' : 'Sync Chrome'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => mergeInput.current?.click()}
+              disabled={reading}
+            >
+              <GitMerge size={15} /> Merge HTML
+            </button>
+          </div>
         </div>
-      )}
+      </div>
       {stage.step === 'ready' && stage.info && (
         <p role="status" className="text-xs text-success">
           {stage.info}

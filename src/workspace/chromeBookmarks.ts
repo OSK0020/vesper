@@ -1,14 +1,10 @@
-import {
-  accentAt,
-  domain,
-  isEmbeddedLogo,
-  normalizeUrl,
-  uid,
-  type Board,
-  type Bookmark,
-  type Workspace,
-} from './model.ts'
+import { accentAt, domain, normalizeUrl, uid, type Board, type Workspace } from './model.ts'
 import { mergeWorkspaces, type MergeSummary } from './operations.ts'
+
+export interface ChromeSyncSummary extends MergeSummary {
+  scannedLinks: number
+  scannedBoards: number
+}
 
 export interface ChromeBookmarkNode {
   id?: string
@@ -19,10 +15,11 @@ export interface ChromeBookmarkNode {
 
 interface ChromeRuntimeLike {
   getURL?: (path: string) => string
+  lastError?: { message?: string }
 }
 
 interface ChromeBookmarksLike {
-  getTree?: () => Promise<ChromeBookmarkNode[]>
+  getTree?: (callback?: (nodes: ChromeBookmarkNode[]) => void) => Promise<ChromeBookmarkNode[]> | void
 }
 
 interface ChromeGlobalLike {
@@ -100,60 +97,32 @@ export function chromeTreeToWorkspace(roots: readonly ChromeBookmarkNode[], curr
   }
 }
 
-async function captureExtensionFavicon(pageUrl: string): Promise<string | undefined> {
-  const getURL = getChromeGlobal()?.runtime?.getURL
-  if (typeof getURL !== 'function' || typeof createImageBitmap !== 'function') return undefined
-  try {
-    const endpoint = new URL(getURL('/_favicon/'))
-    endpoint.searchParams.set('pageUrl', pageUrl)
-    endpoint.searchParams.set('size', '64')
-    const response = await fetch(endpoint.href)
-    if (!response.ok) return undefined
-    const blob = await response.blob()
-    if (!blob.size) return undefined
-    const bitmap = await createImageBitmap(blob)
-    try {
-      const canvas = document.createElement('canvas')
-      const scale = Math.min(1, 64 / Math.max(bitmap.width, bitmap.height))
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return undefined
-      ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      const dataUrl = canvas.toDataURL('image/png')
-      return isEmbeddedLogo(dataUrl) ? dataUrl : undefined
-    } finally {
-      bitmap.close()
-    }
-  } catch {
-    return undefined
-  }
-}
-
-export async function syncChromeBookmarks(current: Workspace): Promise<MergeSummary> {
-  const getTree = getChromeGlobal()?.bookmarks?.getTree
-  if (typeof getTree !== 'function') {
+async function readChromeBookmarkTree(): Promise<ChromeBookmarkNode[]> {
+  const bookmarks = getChromeGlobal()?.bookmarks
+  if (!bookmarks || typeof bookmarks.getTree !== 'function') {
     throw new Error('Direct Chrome bookmark sync is available inside the Vesper Chrome Extension.')
   }
-  const tree = await getTree()
-  const incoming = chromeTreeToWorkspace(tree, current)
-
-  // Capture local Chrome cached favicons for incoming links (up to 60 per sync so it stays snappy).
-  const links: Bookmark[] = incoming.pages.flatMap(page => page.boards.flatMap(board => board.links))
-  const existingUrls = new Set<string>()
-  for (const page of current.pages) {
-    for (const board of page.boards) {
-      for (const link of board.links) existingUrls.add(normalizeUrl(link.url) ?? link.url)
-    }
+  const maybePromise = bookmarks.getTree()
+  if (maybePromise && typeof maybePromise.then === 'function') {
+    return maybePromise
   }
-  const freshLinks = links.filter(link => !existingUrls.has(normalizeUrl(link.url) ?? link.url)).slice(0, 60)
-  await Promise.all(
-    freshLinks.map(async link => {
-      const icon = await captureExtensionFavicon(link.url)
-      if (icon) link.icon = icon
-    }),
-  )
+  return new Promise<ChromeBookmarkNode[]>((resolve, reject) => {
+    bookmarks.getTree?.(nodes => {
+      const err = getChromeGlobal()?.runtime?.lastError
+      if (err) reject(new Error(err.message || 'Could not read Chrome bookmarks.'))
+      else resolve(nodes ?? [])
+    })
+  })
+}
 
-  return mergeWorkspaces(current, incoming)
+export async function syncChromeBookmarks(current: Workspace): Promise<ChromeSyncSummary> {
+  const tree = await readChromeBookmarkTree()
+  const incoming = chromeTreeToWorkspace(tree, current)
+  const scannedBoards = incoming.pages.reduce((total, page) => total + page.boards.length, 0)
+  const scannedLinks = incoming.pages.reduce(
+    (total, page) => total + page.boards.reduce((count, board) => count + board.links.length, 0),
+    0,
+  )
+  const summary = mergeWorkspaces(current, incoming)
+  return { ...summary, scannedLinks, scannedBoards }
 }

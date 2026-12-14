@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { faviconCandidates } from '../src/ui/extensionFavicon.ts'
+import { isPublicFaviconHost, onlineFaviconUrls } from '../src/ui/onlineFavicon.ts'
 import { buildBookmarklet, parseCaptureUrl, parsePastedUrl } from '../src/workspace/capture.ts'
 import { chromeTreeToWorkspace } from '../src/workspace/chromeBookmarks.ts'
 import {
@@ -276,4 +278,28 @@ test('backupFilename and isBackupDue schedule local backup reminders cleanly', (
     isBackupDue({ ...defaultPreferences, backupIntervalDays: 7, lastBackupAt: '2026-12-01T12:00:00Z' }, now),
     true,
   )
+})
+
+test('faviconCandidates generates www, root and https fallback URLs for Chrome cache lookups', () => {
+  const fromBare = faviconCandidates('https://landing.love')
+  assert.deepEqual(fromBare, ['https://landing.love', 'https://landing.love/', 'https://www.landing.love/'])
+
+  const fromDeepHttp = faviconCandidates('http://www.saaspo.com/gallery')
+  assert.ok(fromDeepHttp.includes('https://www.saaspo.com/'))
+  assert.ok(fromDeepHttp.includes('https://saaspo.com/'))
+  assert.ok(fromDeepHttp.includes('https://saaspo.com/gallery'))
+})
+
+test('onlineFaviconUrls serves public domains only and skips local or invalid hosts', () => {
+  assert.equal(isPublicFaviconHost('localhost'), false)
+  assert.equal(isPublicFaviconHost('127.0.0.1'), false)
+  assert.equal(isPublicFaviconHost('missing.invalid'), false)
+  assert.equal(isPublicFaviconHost('dev.local'), false)
+  assert.equal(isPublicFaviconHost('landing.love'), true)
+
+  assert.deepEqual(onlineFaviconUrls('missing.invalid'), [])
+  assert.deepEqual(onlineFaviconUrls('landing.love'), [
+    'https://www.google.com/s2/favicons?domain=landing.love&sz=64',
+    'https://icons.duckduckgo.com/ip3/landing.love.ico',
+  ])
 })

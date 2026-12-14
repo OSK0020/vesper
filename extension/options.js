@@ -33,10 +33,18 @@ form?.addEventListener('submit', async event => {
   }
 
   const raw = urlInput.value.trim().replace(/\/+$/, '')
-  if (raw && !/^https?:\/\/[^/\s]+/i.test(raw)) {
-    status.textContent = 'Enter a valid http:// or https:// URL.'
-    status.className = 'error'
-    return
+  if (raw) {
+    let parsed = null
+    try {
+      parsed = new URL(raw)
+    } catch {
+      parsed = null
+    }
+    if (!parsed || !/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) {
+      status.textContent = 'Enter a valid http:// or https:// URL.'
+      status.className = 'error'
+      return
+    }
   }
 
   await chrome.storage.sync.set({

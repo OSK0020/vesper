@@ -6,6 +6,7 @@ import {
   Compass,
   Database,
   FilePenLine,
+  GitMerge,
   ImagePlus,
   RefreshCw,
   RotateCcw,
@@ -15,7 +16,9 @@ import {
 } from 'lucide-react'
 import { IconLookup } from './IconLookup'
 import { hasChromeBookmarksApi, syncChromeBookmarks } from '../workspace/chromeBookmarks'
+import { decodeNetscapeBookmarks, decodeWorkspace, isNetscapeBookmarksHtml } from '../workspace/codec'
 import { defaultPreferences } from '../workspace/model'
+import { mergeWorkspaces } from '../workspace/operations'
 import type { Dashboard } from '../workspace/useDashboard'
 import { readWallpaper, wallpaperKind, wallpapers } from '../workspace/wallpaper'
 
@@ -319,8 +322,52 @@ export function Settings({
     message?: string
     error?: string
   }>({ busy: false })
+  const mergeFileInput = useRef<HTMLInputElement>(null)
   const canDirectSync = hasChromeBookmarksApi()
   const mobilePageOptions = workspace.pages.map(p => [p.id, p.name] as const)
+
+  async function mergeBookmarksFile(file: File) {
+    if (file.size > 16 * 1024 * 1024) {
+      setSyncState({ busy: false, error: 'Choose a bookmarks file up to 16 MB.' })
+      return
+    }
+    setSyncState({ busy: true })
+    try {
+      const raw = await file.text()
+      const isHtml = /\.html?$/i.test(file.name) || isNetscapeBookmarksHtml(raw)
+      const incoming = isHtml
+        ? decodeNetscapeBookmarks(raw, workspace.preferences)
+        : decodeWorkspace(JSON.parse(raw) as unknown, workspace.preferences)
+      const result = mergeWorkspaces(workspace, incoming)
+      if (result.addedLinks === 0 && result.addedBoards === 0 && result.addedPages === 0) {
+        setSyncState({
+          busy: false,
+          message:
+            result.skippedDuplicates > 0
+              ? `Already up to date — ${result.skippedDuplicates} existing bookmarks skipped.`
+              : 'No new bookmarks found in this file.',
+        })
+        return
+      }
+      const message =
+        result.skippedDuplicates > 0
+          ? `Merged ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'} (${result.skippedDuplicates} duplicates skipped)`
+          : `Merged ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'}`
+      commit(result.workspace, message)
+      setSyncState({ busy: false, message })
+      close()
+    } catch (error) {
+      setSyncState({
+        busy: false,
+        error:
+          error instanceof SyntaxError
+            ? 'Could not parse file. Choose a Chrome HTML bookmarks export or Vesper JSON.'
+            : error instanceof Error
+              ? error.message
+              : 'Could not merge bookmarks file.',
+      })
+    }
+  }
 
   async function runDirectChromeSync() {
     if (!canDirectSync) {
@@ -330,22 +377,28 @@ export function Settings({
     setSyncState({ busy: true })
     try {
       const result = await syncChromeBookmarks(workspace)
+      const nowIso = new Date().toISOString()
       if (result.addedLinks === 0 && result.addedBoards === 0 && result.addedPages === 0) {
+        update({ lastChromeSyncAt: nowIso })
         setSyncState({
           busy: false,
           message:
-            result.skippedDuplicates > 0
-              ? `Already up to date (${result.skippedDuplicates} existing bookmarks skipped).`
-              : 'No new Chrome bookmarks found.',
+            result.scannedLinks === 0
+              ? 'Chrome returned 0 bookmarks in this browser profile.'
+              : `Scanned ${result.scannedLinks} Chrome bookmarks — all ${result.skippedDuplicates} are already on this page.`,
         })
         return
       }
       const message =
         result.skippedDuplicates > 0
-          ? `Synced ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'} (${result.skippedDuplicates} duplicates skipped)`
-          : `Synced ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'}`
-      commit(result.workspace, message)
+          ? `Synced ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'} from ${result.scannedLinks} in Chrome (${result.skippedDuplicates} already saved)`
+          : `Synced ${result.addedLinks} new ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'} from Chrome`
+      commit(
+        { ...result.workspace, preferences: { ...result.workspace.preferences, lastChromeSyncAt: nowIso } },
+        message,
+      )
       setSyncState({ busy: false, message })
+      close()
     } catch (error) {
       setSyncState({
         busy: false,
@@ -367,12 +420,13 @@ export function Settings({
     'wallpaper dusk night ocean slate image blur opacity background',
   )
   const showSuperDark = matches('appearance', 'super dark minimal black hacker theme')
+  const showOnlineLogos = matches('appearance', 'online site logos favicons icons google duckduckgo offline')
   const showCustomAccent = matches('appearance', 'custom accent color theme primary picker')
   const showCardsClock = matches(
     'appearance',
     'cards crystal frosted solid brightness dim normal bright clock 12 24 hidden',
   )
-  const showAppearance = showWallpaper || showSuperDark || showCustomAccent || showCardsClock
+  const showAppearance = showWallpaper || showSuperDark || showOnlineLogos || showCustomAccent || showCardsClock
 
   const showDensity = matches('layout', 'density comfortable compact ultra custom spacing padding font scale')
   const showContrast = matches('layout', 'high contrast borders visibility readability')
@@ -488,6 +542,14 @@ export function Settings({
               description="Ultra-minimal pure black mode with no wallpaper or blur."
               checked={preferences.superDark}
               onChange={superDark => update({ superDark })}
+            />
+          )}
+          {showOnlineLogos && (
+            <SettingToggle
+              label="Online site logos"
+              description="Load favicons for unvisited sites automatically. Turn off for strict offline mode."
+              checked={preferences.onlineFavicons}
+              onChange={onlineFavicons => update({ onlineFavicons })}
             />
           )}
           {showCustomAccent && (
@@ -764,26 +826,55 @@ export function Settings({
           <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
             Backup &amp; Sync
           </h3>
-          <div className="space-y-2.5 rounded-box bg-base-200 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="font-medium text-sm">Sync Chrome bookmarks</p>
-                <small>
-                  {canDirectSync
-                    ? 'Pulls all your Chrome bookmark folders into Vesper boards — adds only new links with zero duplicates.'
-                    : 'Inside the Vesper Chrome Extension this pulls all Chrome bookmarks in 1 click. On the web, import & merge your Chrome HTML export.'}
-                </small>
-              </div>
+
+          <div className="space-y-3 rounded-box bg-base-200 p-3.5">
+            <div>
+              <p className="font-medium text-sm">Pull &amp; Merge Bookmarks</p>
+              <small>
+                Adds only new bookmarks into boards with zero duplicates — never replaces your workspace.
+              </small>
+            </div>
+            <input
+              hidden
+              ref={mergeFileInput}
+              type="file"
+              accept=".html,.htm,.json,text/html,application/json"
+              aria-label="Merge Chrome bookmarks file"
+              onChange={e => {
+                const file = e.currentTarget.files?.[0]
+                e.currentTarget.value = ''
+                if (file) void mergeBookmarksFile(file)
+              }}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              {canDirectSync && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={syncState.busy}
+                  onClick={() => void runDirectChromeSync()}
+                >
+                  {syncState.busy ? <span className="loading loading-xs" /> : <RefreshCw size={15} />}
+                  {syncState.busy ? 'Syncing…' : 'Sync Chrome now'}
+                </button>
+              )}
               <button
                 type="button"
-                className="btn btn-sm btn-primary"
+                className={canDirectSync ? 'btn btn-sm' : 'btn btn-sm btn-primary'}
                 disabled={syncState.busy}
-                onClick={() => void runDirectChromeSync()}
+                onClick={() => mergeFileInput.current?.click()}
               >
-                {syncState.busy ? <span className="loading loading-xs" /> : <RefreshCw size={15} />}
-                {syncState.busy ? 'Syncing…' : canDirectSync ? 'Sync Chrome now' : 'Import & merge bookmarks'}
+                <GitMerge size={15} />
+                Merge Chrome HTML
               </button>
             </div>
+            {!canDirectSync && (
+              <small>
+                1-click live Chrome pull works when opened from the Vesper Extension tab
+                (<code>chrome-extension://</code>). On web/localhost, export Chrome bookmarks
+                (<code>Ctrl+Shift+O → ⋮ → Export bookmarks</code>) and click <strong>Merge Chrome HTML</strong>.
+              </small>
+            )}
             {syncState.message && (
               <p role="status" className="text-xs text-success">
                 {syncState.message}
@@ -794,61 +885,112 @@ export function Settings({
                 {syncState.error}
               </p>
             )}
+            <div className="space-y-2 border-t border-base-content/10 pt-3">
+              <AppearanceSelect
+                label="Chrome sync reminder"
+                value={
+                  preferences.chromeSyncIntervalDays === 0 ||
+                  preferences.chromeSyncIntervalDays === 1 ||
+                  preferences.chromeSyncIntervalDays === 7 ||
+                  preferences.chromeSyncIntervalDays === 14 ||
+                  preferences.chromeSyncIntervalDays === 30
+                    ? (String(preferences.chromeSyncIntervalDays) as '0' | '1' | '7' | '14' | '30')
+                    : 'custom'
+                }
+                options={[
+                  ['0', 'Off'],
+                  ['1', 'Every day'],
+                  ['7', 'Every 7 days'],
+                  ['14', 'Every 14 days'],
+                  ['30', 'Every 30 days'],
+                  ['custom', 'Custom…'],
+                ]}
+                onChange={value => update({ chromeSyncIntervalDays: value === 'custom' ? 3 : Number(value) })}
+              />
+              {preferences.chromeSyncIntervalDays > 0 &&
+                ![1, 7, 14, 30].includes(preferences.chromeSyncIntervalDays) && (
+                  <label className="flex items-center justify-between gap-3 text-xs">
+                    <span>Every N days (1–365)</span>
+                    <input
+                      type="number"
+                      className="input input-sm w-24"
+                      aria-label="Custom Chrome sync interval days"
+                      min={1}
+                      max={365}
+                      value={preferences.chromeSyncIntervalDays}
+                      onChange={e => {
+                        const days = Math.max(1, Math.min(365, Math.round(Number(e.target.value) || 1)))
+                        update({ chromeSyncIntervalDays: days })
+                      }}
+                    />
+                  </label>
+                )}
+              <small>
+                {preferences.lastChromeSyncAt
+                  ? 'Last Chrome sync: ' + new Date(preferences.lastChromeSyncAt).toLocaleDateString()
+                  : 'Reminds you inside the Vesper Chrome Extension to pull newly saved Chrome bookmarks.'}
+              </small>
+            </div>
           </div>
-          <div className="space-y-2">
-            <AppearanceSelect
-              label="Backup reminder"
-              value={
-                preferences.backupIntervalDays === 0 ||
-                preferences.backupIntervalDays === 7 ||
-                preferences.backupIntervalDays === 14 ||
-                preferences.backupIntervalDays === 30
-                  ? (String(preferences.backupIntervalDays) as '0' | '7' | '14' | '30')
-                  : 'custom'
-              }
-              options={[
-                ['0', 'Off'],
-                ['7', 'Every 7 days'],
-                ['14', 'Every 14 days'],
-                ['30', 'Every 30 days'],
-                ['custom', 'Custom…'],
-              ]}
-              onChange={value => update({ backupIntervalDays: value === 'custom' ? 3 : Number(value) })}
-            />
-            {preferences.backupIntervalDays > 0 && ![7, 14, 30].includes(preferences.backupIntervalDays) && (
-              <label className="flex items-center justify-between gap-3 text-xs">
-                <span>Every N days (1–365)</span>
-                <input
-                  type="number"
-                  className="input input-sm w-24"
-                  aria-label="Custom backup interval days"
-                  min={1}
-                  max={365}
-                  value={preferences.backupIntervalDays}
-                  onChange={e => {
-                    const days = Math.max(1, Math.min(365, Math.round(Number(e.target.value) || 1)))
-                    update({ backupIntervalDays: days })
-                  }}
-                />
-              </label>
-            )}
-            <small>
-              {preferences.lastBackupAt
-                ? 'Last local backup: ' + new Date(preferences.lastBackupAt).toLocaleDateString()
-                : 'Prompts you to export a dated JSON copy directly to your device.'}
-            </small>
+
+          <div className="space-y-3 rounded-box bg-base-200/60 p-3.5">
+            <div>
+              <p className="font-medium text-sm">Export &amp; Import Full Backup</p>
+              <small>
+                Save a complete JSON copy of all pages, boards and settings, or restore from a backup file.
+              </small>
+            </div>
+            <div className="space-y-2">
+              <AppearanceSelect
+                label="Backup reminder"
+                value={
+                  preferences.backupIntervalDays === 0 ||
+                  preferences.backupIntervalDays === 7 ||
+                  preferences.backupIntervalDays === 14 ||
+                  preferences.backupIntervalDays === 30
+                    ? (String(preferences.backupIntervalDays) as '0' | '7' | '14' | '30')
+                    : 'custom'
+                }
+                options={[
+                  ['0', 'Off'],
+                  ['7', 'Every 7 days'],
+                  ['14', 'Every 14 days'],
+                  ['30', 'Every 30 days'],
+                  ['custom', 'Custom…'],
+                ]}
+                onChange={value => update({ backupIntervalDays: value === 'custom' ? 3 : Number(value) })}
+              />
+              {preferences.backupIntervalDays > 0 && ![7, 14, 30].includes(preferences.backupIntervalDays) && (
+                <label className="flex items-center justify-between gap-3 text-xs">
+                  <span>Every N days (1–365)</span>
+                  <input
+                    type="number"
+                    className="input input-sm w-24"
+                    aria-label="Custom backup interval days"
+                    min={1}
+                    max={365}
+                    value={preferences.backupIntervalDays}
+                    onChange={e => {
+                      const days = Math.max(1, Math.min(365, Math.round(Number(e.target.value) || 1)))
+                      update({ backupIntervalDays: days })
+                    }}
+                  />
+                </label>
+              )}
+              <small>
+                {preferences.lastBackupAt
+                  ? 'Last local backup: ' + new Date(preferences.lastBackupAt).toLocaleDateString()
+                  : 'Prompts you to export a dated JSON copy directly to your device.'}
+              </small>
+            </div>
+            <div className="actions">
+              <button onClick={() => open({ kind: 'backup' })}>
+                <Database />
+                Backup and restore
+                <ChevronRight />
+              </button>
+            </div>
           </div>
-          <div className="actions">
-            <button onClick={() => open({ kind: 'backup' })}>
-              <Database />
-              Backup and restore
-              <ChevronRight />
-            </button>
-          </div>
-          <small>
-            Export dated backups, merge files without duplicates, or sync Chrome bookmarks directly from the
-            extension.
-          </small>
         </section>
       )}
 

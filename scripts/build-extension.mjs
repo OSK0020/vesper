@@ -8,6 +8,11 @@ mkdirSync(outDir, { recursive: true })
 // Copy the built Vesper web app into the extension package.
 cpSync('dist', outDir, { recursive: true })
 
+// Remove PWA webmanifest link from the extension HTML (PWA manifest is only for web/mobile install).
+const extHtmlPath = join(outDir, 'index.html')
+const extHtml = readFileSync(extHtmlPath, 'utf8').replace(/\s*<link rel="manifest"[^>]*\/?>/i, '')
+writeFileSync(extHtmlPath, extHtml)
+
 // Copy the MV3 extension runtime and icons.
 for (const entry of ['background.js', 'options.html', 'options.js', 'icons']) {
   cpSync(join('extension', entry), join(outDir, entry), { recursive: true })

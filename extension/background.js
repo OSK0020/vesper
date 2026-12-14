@@ -86,18 +86,80 @@ function isSupportedDataIcon(value) {
   )
 }
 
-// Read the site icon from Chrome's local favicon cache (no extra network request to the site)
-// and re-encode it into a compact 64x64 PNG data URL for Vesper's offline workspace.
-async function captureLocalFavicon(pageUrl, fallbackFaviconUrl) {
+let defaultGlobeBytesPromise = null
+
+function sameBytes(a, b) {
+  if (!a || !b || a.byteLength !== b.byteLength) return false
+  for (let i = 0; i < a.byteLength; i++) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
+}
+
+function faviconCandidates(rawUrl) {
+  const candidates = []
+  const add = value => {
+    if (value && !candidates.includes(value)) candidates.push(value)
+  }
+  add(rawUrl)
+  try {
+    const parsed = new URL(rawUrl)
+    const protocols = parsed.protocol === 'http:' ? ['https:', 'http:'] : [parsed.protocol]
+    const host = parsed.hostname
+    const toggledHost = host.startsWith('www.') ? host.slice(4) : host.includes('.') ? `www.${host}` : ''
+    const hosts = toggledHost ? [host, toggledHost] : [host]
+    for (const protocol of protocols) {
+      for (const h of hosts) {
+        const origin = `${protocol}//${h}${parsed.port ? `:${parsed.port}` : ''}`
+        add(`${origin}/`)
+        if (parsed.pathname && parsed.pathname !== '/') {
+          add(`${origin}${parsed.pathname}${parsed.search}`)
+        }
+      }
+    }
+  } catch {
+    // Keep only rawUrl.
+  }
+  return candidates
+}
+
+async function fetchFaviconBytes(pageUrl) {
   try {
     const faviconEndpoint = new URL(chrome.runtime.getURL('/_favicon/'))
     faviconEndpoint.searchParams.set('pageUrl', pageUrl)
     faviconEndpoint.searchParams.set('size', String(ICON_SIZE))
     const response = await fetch(faviconEndpoint.href)
-    if (!response.ok) throw new Error('Favicon cache miss')
-    const blob = await response.blob()
-    if (!blob.size) throw new Error('Empty favicon')
+    if (!response.ok) return null
+    const buffer = await response.arrayBuffer()
+    return buffer.byteLength > 0 ? new Uint8Array(buffer) : null
+  } catch {
+    return null
+  }
+}
 
+function getDefaultGlobeBytes() {
+  if (!defaultGlobeBytesPromise) {
+    defaultGlobeBytesPromise = fetchFaviconBytes('https://0.invalid/')
+  }
+  return defaultGlobeBytesPromise
+}
+
+// Read the site icon from Chrome's local favicon cache (no extra network request to the site)
+// and re-encode it into a compact 64x64 PNG data URL for Vesper's offline workspace.
+async function captureLocalFavicon(pageUrl, fallbackFaviconUrl) {
+  try {
+    const defaultGlobe = await getDefaultGlobeBytes()
+    let matchedBytes = null
+    for (const candidate of faviconCandidates(pageUrl)) {
+      const bytes = await fetchFaviconBytes(candidate)
+      if (!bytes) continue
+      if (defaultGlobe && sameBytes(bytes, defaultGlobe)) continue
+      matchedBytes = bytes
+      break
+    }
+    if (!matchedBytes) throw new Error('Favicon cache miss')
+
+    const blob = new Blob([matchedBytes], { type: 'image/png' })
     const bitmap = await createImageBitmap(blob)
     try {
       const scale = Math.min(1, ICON_SIZE / Math.max(bitmap.width, bitmap.height))

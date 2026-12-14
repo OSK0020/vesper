@@ -276,7 +276,7 @@ export function mergeWorkspaces(current: Workspace, incoming: Workspace): MergeS
     boards: page.boards.map(board => ({ ...board, links: board.links.slice() })),
   }))
 
-  const pageByName = new Map(pages.map(page => [page.name.toUpperCase(), page]))
+  const pageByName = new Map(pages.map(page => [page.name.trim().toUpperCase(), page]))
 
   for (const inPage of incoming.pages) {
     const pageKey = inPage.name.trim().toUpperCase() || 'HOME'

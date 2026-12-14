@@ -36,6 +36,7 @@ export interface Preferences {
   privacy: boolean
   // Required by the v3 backup format. Saved preferences never enable network lookups.
   remoteIcons: false
+  onlineFavicons: boolean
   superDark: boolean
   density: 'comfortable' | 'compact' | 'ultra' | 'custom'
   customRowPadding: number
@@ -56,6 +57,8 @@ export interface Preferences {
   mobilePageId: string
   backupIntervalDays: number
   lastBackupAt: string
+  chromeSyncIntervalDays: number
+  lastChromeSyncAt: string
 }
 
 export interface Workspace {
@@ -74,6 +77,7 @@ export const defaultPreferences: Preferences = {
   clock: '24h',
   privacy: false,
   remoteIcons: false,
+  onlineFavicons: true,
   superDark: false,
   density: 'comfortable',
   customRowPadding: 6,
@@ -94,6 +98,8 @@ export const defaultPreferences: Preferences = {
   mobilePageId: '',
   backupIntervalDays: 0,
   lastBackupAt: '',
+  chromeSyncIntervalDays: 7,
+  lastChromeSyncAt: '',
 }
 
 export const accents: readonly [string, ...string[]] = [
