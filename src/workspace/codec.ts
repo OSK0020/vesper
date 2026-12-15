@@ -191,6 +191,7 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     defaultPreferences.chromeSyncIntervalDays,
   )
   const lastChromeSyncAt = optionalString(raw.lastChromeSyncAt, defaultPreferences.lastChromeSyncAt)
+  const browserProfileSync = optionalBoolean(raw.browserProfileSync, defaultPreferences.browserProfileSync)
   const language = optionalChoice(
     raw.language,
     ['auto', 'en', 'he', 'es', 'zh', 'pt'],
@@ -230,6 +231,7 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     lastBackupAt,
     chromeSyncIntervalDays,
     lastChromeSyncAt,
+    browserProfileSync,
     language,
   }
 }

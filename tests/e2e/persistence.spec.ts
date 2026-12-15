@@ -24,7 +24,7 @@ test('migrate previous browser data on the first edit, retaining original keys a
   ])
   await page.addInitScript(value => localStorage.setItem('vesper_bookmarks_data', value), bookmarks)
   await page.goto('/')
-  await expect(page.getByRole('link')).toHaveCount(1)
+  await expect(page.locator('main').getByRole('link')).toHaveCount(1)
   await page.getByRole('link', { name: /Legacy site/ }).hover()
   await page.getByRole('button', { name: 'Edit Legacy site' }).click()
   await page.getByLabel('Title').fill('Updated site')

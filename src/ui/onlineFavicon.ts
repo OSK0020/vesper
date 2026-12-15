@@ -3,6 +3,10 @@ import { useSyncExternalStore } from 'react'
 let onlineEnabled = true
 const listeners = new Set<() => void>()
 
+export function syncOnlineFaviconsInitial(enabled: boolean) {
+  onlineEnabled = enabled
+}
+
 export function setOnlineFaviconsEnabled(enabled: boolean) {
   if (onlineEnabled === enabled) return
   onlineEnabled = enabled

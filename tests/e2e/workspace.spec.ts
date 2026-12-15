@@ -19,7 +19,7 @@ async function download(page: Page, action: string) {
 
 async function upload(page: Page, buffer: Buffer) {
   await page
-    .locator('input[type=file]')
+    .getByLabel('Import JSON file')
     .setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer })
 }
 

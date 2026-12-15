@@ -20,7 +20,7 @@ import { Boards } from './features/Boards'
 import { setLanguagePreference, useT } from './i18n'
 import { Dialog } from './ui/Dialog'
 import { download } from './ui/download'
-import { setOnlineFaviconsEnabled } from './ui/onlineFavicon'
+import { setOnlineFaviconsEnabled, syncOnlineFaviconsInitial } from './ui/onlineFavicon'
 import { parseCaptureUrl, parsePastedUrl } from './workspace/capture'
 import { hasChromeBookmarksApi, syncChromeBookmarks } from './workspace/chromeBookmarks'
 import { backupFilename, encodeWorkspace, isBackupDue, isChromeSyncDue } from './workspace/codec'
@@ -148,6 +148,7 @@ export default function App() {
     welcome,
     dismissWelcome,
   } = dashboard
+  syncOnlineFaviconsInitial(preferences.onlineFavicons)
   const input = useRef<HTMLInputElement>(null)
   const [tourActive, setTourActive] = useState(false)
   const [backupDismissed, setBackupDismissed] = useState(false)

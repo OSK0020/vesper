@@ -59,6 +59,7 @@ export interface Preferences {
   lastBackupAt: string
   chromeSyncIntervalDays: number
   lastChromeSyncAt: string
+  browserProfileSync: boolean
   language: 'auto' | 'en' | 'he' | 'es' | 'zh' | 'pt'
 }
 
@@ -101,6 +102,7 @@ export const defaultPreferences: Preferences = {
   lastBackupAt: '',
   chromeSyncIntervalDays: 7,
   lastChromeSyncAt: '',
+  browserProfileSync: true,
   language: 'en',
 }
 

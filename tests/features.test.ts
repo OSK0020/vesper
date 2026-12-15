@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { faviconCandidates } from '../src/ui/extensionFavicon.ts'
 import { isPublicFaviconHost, onlineFaviconUrls } from '../src/ui/onlineFavicon.ts'
+import { splitSyncChunks } from '../src/workspace/browserSync.ts'
 import { buildBookmarklet, parseCaptureUrl, parsePastedUrl } from '../src/workspace/capture.ts'
 import { chromeTreeToWorkspace } from '../src/workspace/chromeBookmarks.ts'
 import {
@@ -352,4 +353,10 @@ test('syncLink encodes and decodes compressed #sync= URLs cleanly across devices
   assert.ok(bigToken)
   const bigDecoded = await decodeSyncToken(bigToken, defaultPreferences)
   assert.equal(bigDecoded.pages[0]?.boards[0]?.links.length, 250)
+
+  // Chunking respects Chrome storage.sync per-item and total quota ceilings.
+  const chunks = splitSyncChunks('a'.repeat(13_500))
+  assert.equal(chunks?.length, 3)
+  assert.equal(chunks?.join('').length, 13_500)
+  assert.equal(splitSyncChunks('a'.repeat(90_000)), null)
 })

@@ -15,7 +15,7 @@ Vesper has one purpose: helping you organize, search, back up, and quickly save 
 ## 2. Data Storage & Collection
 
 - **No accounts, no backend, no analytics, no ads:** Vesper does not operate a server that stores your bookmarks, browsing history, or personal information.
-- **100% local storage:** Your pages, boards, links, custom icons, wallpapers, and settings are stored locally in your browser's `localStorage` (`vesper_workspace_v3`). Extension preferences (such as auto-open and tab pinning) are stored in Chrome's `chrome.storage.sync`.
+- **100% local storage (plus optional browser profile sync):** Your pages, boards, links, custom icons, wallpapers, and settings are stored locally in your browser's `localStorage` (`vesper_workspace_v3`). Inside the extension, Vesper also saves a compact, compressed copy of your bookmarks (without heavy custom images, up to ~84 KB) to your browser's built-in `chrome.storage.sync` / `browser.storage.sync` so your bookmarks follow your Chrome, Edge, Brave, or Firefox profile across computers. You can disable this anytime under **Settings -> Backup & Sync -> Browser profile sync**.
 - **Optional online site logos:** For websites not included in Vesper's bundled icon catalog or Chrome's local favicon cache, Vesper may request site icons via `https://www.google.com/s2/favicons` or `https://icons.duckduckgo.com` using `referrerPolicy="no-referrer"` (sending only the domain name, never full URLs or page paths). You can disable this anytime under **Settings -> Appearance -> Online site logos** for strict zero-network offline mode.
 - **Device sync links (`#sync=`):** Sync links and QR codes store compressed bookmark data strictly inside the URL hash fragment (`#sync=...`), which browsers do not send to web servers.
 

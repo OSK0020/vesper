@@ -928,6 +928,14 @@ export function Settings({
                 {t('openSyncQr')}
               </button>
             </div>
+            <div className="border-t border-base-content/10 pt-2.5">
+              <SettingToggle
+                label="Browser profile sync"
+                description="Auto-sync bookmarks across computers signed into your Chrome, Edge, Brave, or Firefox extension profile (up to ~84 KB compressed)."
+                checked={preferences.browserProfileSync}
+                onChange={browserProfileSync => update({ browserProfileSync })}
+              />
+            </div>
           </div>
 
           <div className="space-y-3 rounded-box bg-base-200 p-3.5">

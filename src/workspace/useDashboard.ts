@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  clearBrowserSync,
+  hasBrowserProfileSync,
+  pullWorkspaceFromBrowserSync,
+  pushWorkspaceToBrowserSync,
+} from './browserSync'
 import type { LinkDraft } from './capture'
 import type { Board, Bookmark, Page, Preferences, Workspace } from './model'
 import {
@@ -11,7 +17,7 @@ import {
 } from './storage'
 import { sample } from './sample'
 import { pageResults } from './search'
-import { pageById } from './operations'
+import { mergeWorkspaces, pageById } from './operations'
 
 export type Editor =
   | { kind: 'link'; board?: Board; link?: Bookmark; draft?: LinkDraft }
@@ -132,6 +138,43 @@ export function useDashboard() {
     }
   }, [])
 
+  // Auto-pull workspace from browser profile sync (Chrome/Edge/Brave/Firefox extension) on startup.
+  useEffect(() => {
+    if (!hasBrowserProfileSync() || !state.current.preferences.browserProfileSync) return
+    let active = true
+    const isFreshInstall = shouldShowWelcomeGuide()
+    void pullWorkspaceFromBrowserSync(state.current.preferences).then(synced => {
+      if (!active || !synced) return
+      const current = state.current.workspace
+      if (isFreshInstall) {
+        persist(synced.workspace, true)
+        notify({ message: 'Synced workspace from your browser profile' })
+        return
+      }
+      const merged = mergeWorkspaces(current, synced.workspace)
+      if (merged.addedLinks > 0 || merged.addedBoards > 0 || merged.addedPages > 0) {
+        persist(merged.workspace, false)
+        notify({
+          message: `Synced ${merged.addedLinks} ${merged.addedLinks === 1 ? 'link' : 'links'} from your browser profile`,
+          previous: current,
+        })
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [persist])
+
+  // Debounced background push to browser profile sync whenever the workspace changes.
+  useEffect(() => {
+    if (!hasBrowserProfileSync() || !preferences.browserProfileSync || blocked) return
+    if (shouldShowWelcomeGuide()) return
+    const timer = window.setTimeout(() => {
+      void pushWorkspaceToBrowserSync(workspace)
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [workspace, preferences.browserProfileSync, blocked])
+
   const commit = useCallback(
     (next: Workspace, message?: string, replace = false) => {
       const current = state.current
@@ -221,6 +264,7 @@ export function useDashboard() {
 
   const factoryReset = useCallback(() => {
     clearAllLocalData()
+    void clearBrowserSync()
     const cleared = { past: [], future: [] }
     state.current = {
       ...state.current,

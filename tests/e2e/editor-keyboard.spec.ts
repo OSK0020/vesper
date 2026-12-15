@@ -46,7 +46,7 @@ test('cancelling a reset or restore returns focus to its original action', async
   await expect(button('Cancel')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(button('Reset workspace')).toBeFocused()
-  await page.locator('input[type=file]').setInputFiles({
+  await page.getByLabel('Import JSON file').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ importedBookmarks: [] })),

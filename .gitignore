@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-extension/
+vesper-extension.zip
 dist-ssr/
 .vite/
 .vite-temp/
