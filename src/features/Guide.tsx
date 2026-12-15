@@ -1,6 +1,18 @@
 import { useState } from 'react'
-import { BookmarkPlus, Check, Compass, Database, Keyboard, Sparkles } from 'lucide-react'
+import {
+  BookmarkPlus,
+  Check,
+  Compass,
+  Database,
+  Eraser,
+  Keyboard,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react'
 import { buildBookmarklet } from '../workspace/capture'
+import { hasChromeBookmarksApi, syncChromeBookmarks } from '../workspace/chromeBookmarks'
+import { uid } from '../workspace/model'
 import type { Dashboard } from '../workspace/useDashboard'
 
 const steps = [
@@ -26,30 +38,33 @@ const steps = [
   },
   {
     icon: Database,
-    heading: 'Import from your browser in seconds',
-    body: 'Bring your existing bookmarks without manual copying.',
+    heading: 'Import, sync & protect your bookmarks',
+    body: 'Bring your existing bookmarks in seconds and keep a safe local copy.',
     tips: [
-      'Import Chrome, Edge, Firefox, or Safari bookmarks (.html) with their folders and icons.',
-      'Also supports LumiList exports and full Vesper JSON backups.',
-      'Export a JSON backup anytime to keep a personal copy.',
+      'Inside the Chrome Extension, pull all Chrome bookmark folders in 1 click without duplicates.',
+      'On any browser, merge Chrome, Edge, Firefox, or Safari HTML exports, or transfer between phone and PC with Sync Link / QR.',
+      'Turn on Backup reminders in Settings -> Backup & Sync so Vesper reminds you to save a local JSON copy.',
     ],
   },
   {
     icon: Sparkles,
     heading: 'Save from any website',
-    body: 'Vesper supports 1-click capture links (#add=...) that keep saved URLs private in the URL hash.',
+    body: 'Press Alt+Shift+V (or click the extension icon) on any webpage to save it directly into Vesper.',
     tips: [
-      'Copy the Quick-Add Bookmarklet below and save it to your bookmarks bar to clip any page in one click.',
-      'The Chrome Extension connects to this same flow and captures site logos locally.',
-      'Use Edit link > Choose logo to attach a custom icon to any site.',
+      'Normal Ctrl+T new tabs stay untouched. Vesper stays open as a single pinned tab.',
+      'On the web without the extension, copy the Quick-Add Bookmarklet below to clip pages in one click.',
+      'Customize themes (including Super Dark), density, contrast, and language anytime in Settings.',
     ],
   },
 ] as const
 
 export function Guide({ dashboard, onStartTour }: { dashboard: Dashboard; onStartTour?: () => void }) {
-  const { open, close, notify } = dashboard
+  const { workspace, open, close, commit, notify } = dashboard
   const [index, setIndex] = useState(0)
   const [copied, setCopied] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [syncMessage, setSyncMessage] = useState<string | null>(null)
+  const canDirectSync = hasChromeBookmarksApi()
   const current = steps[index] ?? steps[0]
   const Icon = current.icon
   const last = index === steps.length - 1
@@ -63,6 +78,47 @@ export function Guide({ dashboard, onStartTour }: { dashboard: Dashboard; onStar
         notify({ message: 'Copied Quick-Add bookmarklet to clipboard' })
       })
       .catch(() => notify({ message: 'Could not access clipboard' }))
+  }
+
+  async function importChromeNow() {
+    setSyncing(true)
+    setSyncMessage(null)
+    try {
+      const result = await syncChromeBookmarks(workspace)
+      const nowIso = new Date().toISOString()
+      if (result.addedLinks === 0 && result.addedBoards === 0 && result.addedPages === 0) {
+        setSyncMessage(
+          result.scannedLinks === 0
+            ? 'Chrome returned 0 bookmarks in this browser profile.'
+            : `All ${result.scannedLinks} Chrome bookmarks are already in Vesper.`,
+        )
+        setSyncing(false)
+        return
+      }
+      const label = `Imported ${result.addedLinks} Chrome ${result.addedLinks === 1 ? 'bookmark' : 'bookmarks'}`
+      commit(
+        { ...result.workspace, preferences: { ...result.workspace.preferences, lastChromeSyncAt: nowIso } },
+        label,
+      )
+      setSyncing(false)
+      close()
+    } catch (error) {
+      setSyncing(false)
+      setSyncMessage(error instanceof Error ? error.message : 'Could not read Chrome bookmarks.')
+    }
+  }
+
+  function startBlankWorkspace() {
+    const emptyId = uid()
+    commit(
+      {
+        activePageId: emptyId,
+        preferences: workspace.preferences,
+        pages: [{ id: emptyId, name: 'Home', icon: 'home', boards: [] }],
+      },
+      'Started with a blank page',
+    )
+    close()
   }
 
   return (
@@ -87,23 +143,71 @@ export function Guide({ dashboard, onStartTour }: { dashboard: Dashboard; onStar
         ))}
       </ul>
 
-      {index === 0 && onStartTour && (
-        <button type="button" className="btn btn-sm" onClick={onStartTour}>
-          <Compass size={15} /> Start live interactive tour
-        </button>
+      {index === 0 && (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap gap-2">
+            {canDirectSync && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={syncing}
+                onClick={() => void importChromeNow()}
+              >
+                {syncing ? <span className="loading loading-xs" /> : <RefreshCw size={15} />}
+                {syncing ? 'Importing…' : 'Import Chrome bookmarks'}
+              </button>
+            )}
+            {onStartTour && (
+              <button type="button" className="btn btn-sm" onClick={onStartTour}>
+                <Compass size={15} /> Start live tour
+              </button>
+            )}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={startBlankWorkspace}>
+              <Eraser size={15} /> Start with blank page
+            </button>
+          </div>
+          {syncMessage && (
+            <p role="status" className="text-xs text-base-content/75">
+              {syncMessage}
+            </p>
+          )}
+        </div>
       )}
 
       {index === 2 && (
-        <button type="button" className="btn btn-sm" onClick={() => open({ kind: 'backup' })}>
-          <Database size={15} /> Open Backup & Import
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-sm" onClick={() => open({ kind: 'backup' })}>
+            <Database size={15} /> Open Backup &amp; Import
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => open({ kind: 'sync' })}>
+            Sync Link / QR
+          </button>
+        </div>
       )}
 
       {index === 3 && (
-        <button type="button" className="btn btn-sm" onClick={copyBookmarklet}>
-          {copied ? <Check size={15} /> : <BookmarkPlus size={15} />}
-          {copied ? 'Bookmarklet copied' : 'Copy Quick-Add bookmarklet'}
-        </button>
+        <div className="space-y-3">
+          <button type="button" className="btn btn-sm" onClick={copyBookmarklet}>
+            {copied ? <Check size={15} /> : <BookmarkPlus size={15} />}
+            {copied ? 'Bookmarklet copied' : 'Copy Quick-Add bookmarklet'}
+          </button>
+          <div className="flex items-start gap-2.5 rounded-box bg-base-200 p-3 text-xs leading-relaxed text-base-content/70">
+            <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warning" />
+            <p>
+              <strong>Local-only &amp; Disclaimer:</strong> Vesper is open-source software (MIT) provided as-is
+              without warranty. Your bookmarks are stored locally in this browser with no cloud server. Export
+              local JSON backups regularly.{' '}
+              <a
+                href="https://github.com/OSK0020/vesper/blob/main/PRIVACY.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-base-content"
+              >
+                Privacy &amp; Legal
+              </a>
+            </p>
+          </div>
+        </div>
       )}
 
       <div className="flex items-center justify-between gap-2 pt-2">

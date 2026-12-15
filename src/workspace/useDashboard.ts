@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { LinkDraft } from './capture'
 import type { Board, Bookmark, Page, Preferences, Workspace } from './model'
-import { loadWorkspace, markGuideSeen, saveWorkspace, shouldShowWelcomeGuide, storageKey } from './storage'
+import {
+  clearAllLocalData,
+  loadWorkspace,
+  markGuideSeen,
+  saveWorkspace,
+  shouldShowWelcomeGuide,
+  storageKey,
+} from './storage'
 import { sample } from './sample'
 import { pageResults } from './search'
 import { pageById } from './operations'
@@ -11,7 +18,7 @@ export type Editor =
   | { kind: 'board'; board?: Board }
   | { kind: 'page'; page?: Page }
 
-type Panel = Editor | { kind: 'settings' | 'backup' | 'share' | 'commands' | 'guide' }
+type Panel = Editor | { kind: 'settings' | 'backup' | 'share' | 'commands' | 'guide' | 'sync' }
 type Notice = { message: string; previous?: Workspace }
 
 const maxHistory = 30
@@ -212,6 +219,27 @@ export function useDashboard() {
     [commit],
   )
 
+  const factoryReset = useCallback(() => {
+    clearAllLocalData()
+    const cleared = { past: [], future: [] }
+    state.current = {
+      ...state.current,
+      workspace: sample,
+      page: resolveVisiblePage(sample, state.current.isMobile),
+      preferences: sample.preferences,
+      blocked: false,
+      history: cleared,
+    }
+    setHistory(cleared)
+    setBlocked(false)
+    setWarning(undefined)
+    setLoaded({ workspace: sample })
+    setWelcome(true)
+    search('')
+    open(null)
+    notify({ message: 'All local data erased' })
+  }, [])
+
   const canUndo = history.past.length > 0
   const canRedo = history.future.length > 0
 
@@ -229,6 +257,7 @@ export function useDashboard() {
       selectPage,
       update,
       restore,
+      factoryReset,
       warning,
       welcome,
       dismissWelcome,
@@ -254,6 +283,7 @@ export function useDashboard() {
       selectPage,
       update,
       restore,
+      factoryReset,
       warning,
       welcome,
       dismissWelcome,

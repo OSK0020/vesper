@@ -60,3 +60,20 @@ export function loadWorkspace(seed: Workspace): { workspace: Workspace; error?: 
 export function saveWorkspace(workspace: Workspace): void {
   localStorage.setItem(storageKey, encodeWorkspace(workspace))
 }
+
+const allLocalKeys = [
+  storageKey,
+  guideSeenKey,
+  'vesper_bookmarks_data',
+  'vesper_boards_meta',
+  'vesper_glass_mode',
+  'vesper_brightness_mode',
+] as const
+
+export function clearAllLocalData(): void {
+  try {
+    for (const key of allLocalKeys) localStorage.removeItem(key)
+  } catch {
+    // Ignore storage removal errors in restricted browsing modes.
+  }
+}

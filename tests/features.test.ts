@@ -12,6 +12,7 @@ import {
 } from '../src/workspace/codec.ts'
 import { defaultPreferences, type Workspace } from '../src/workspace/model.ts'
 import { dedupePageLinks, mergeWorkspaces, sortPageLinks } from '../src/workspace/operations.ts'
+import { buildSyncUrl, decodeSyncToken, extractSyncToken } from '../src/workspace/syncLink.ts'
 import { boardAt } from './fixtures.ts'
 
 test('parseCaptureUrl accepts hash fragments, query params and Web Share params while blocking unsafe URLs', () => {
@@ -302,4 +303,53 @@ test('onlineFaviconUrls serves public domains only and skips local or invalid ho
     'https://www.google.com/s2/favicons?domain=landing.love&sz=64',
     'https://icons.duckduckgo.com/ip3/landing.love.ico',
   ])
+})
+
+test('syncLink encodes and decodes compressed #sync= URLs cleanly across devices', async () => {
+  const url = await buildSyncUrl(
+    [
+      {
+        id: 'p1',
+        name: 'Home',
+        icon: 'home',
+        boards: [
+          {
+            id: 'b1',
+            name: 'Dev',
+            icon: 'code',
+            color: '#c4b2ff',
+            column: 0,
+            links: [
+              { id: 'l1', title: 'GitHub', url: 'https://github.com/' },
+              { id: 'l2', title: 'Example', url: 'https://example.com/' },
+            ],
+          },
+        ],
+      },
+    ],
+    'https://vesper.example.com',
+  )
+
+  assert.ok(url.startsWith('https://vesper.example.com/#sync='))
+  const token = extractSyncToken(new URL(url).hash)
+  assert.ok(token)
+  const decoded = await decodeSyncToken(token, defaultPreferences)
+  assert.equal(decoded.pages.length, 1)
+  assert.equal(decoded.pages[0]?.boards[0]?.links.length, 2)
+  assert.equal(decoded.pages[0]?.boards[0]?.links[0]?.url, 'https://github.com/')
+
+  // Large workspace (250 links) must compress and decompress without Web Streams backpressure deadlock.
+  const manyLinks = Array.from({ length: 250 }, (_, i) => ({
+    id: `l${i}`,
+    title: `Example Tool ${i}`,
+    url: `https://tool-${i}.example.com/workspace/item-${i}`,
+  }))
+  const bigUrl = await buildSyncUrl(
+    [{ id: 'p2', name: 'DevTools', icon: 'code', boards: [{ id: 'b2', name: 'Tools', icon: 'code', color: '#81bafa', column: 0, links: manyLinks }] }],
+    'https://vesper.example.com',
+  )
+  const bigToken = extractSyncToken(new URL(bigUrl).hash)
+  assert.ok(bigToken)
+  const bigDecoded = await decodeSyncToken(bigToken, defaultPreferences)
+  assert.equal(bigDecoded.pages[0]?.boards[0]?.links.length, 250)
 })

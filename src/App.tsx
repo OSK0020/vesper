@@ -7,6 +7,7 @@ import {
   File,
   LayoutGrid,
   Link2,
+  QrCode,
   RefreshCw,
   Settings2,
   Share2,
@@ -16,13 +17,15 @@ import {
 import { Backdrop } from './features/Backdrop'
 import { Header, Masthead } from './features/Header'
 import { Boards } from './features/Boards'
+import { setLanguagePreference, useT } from './i18n'
 import { Dialog } from './ui/Dialog'
 import { download } from './ui/download'
 import { setOnlineFaviconsEnabled } from './ui/onlineFavicon'
 import { parseCaptureUrl, parsePastedUrl } from './workspace/capture'
 import { hasChromeBookmarksApi, syncChromeBookmarks } from './workspace/chromeBookmarks'
 import { backupFilename, encodeWorkspace, isBackupDue, isChromeSyncDue } from './workspace/codec'
-import type { MergeSummary } from './workspace/operations'
+import { mergeWorkspaces, type MergeSummary } from './workspace/operations'
+import { decodeSyncToken, extractSyncToken } from './workspace/syncLink'
 import { useDashboard, type Dashboard } from './workspace/useDashboard'
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -42,6 +45,7 @@ const loadCommands = () => import('./features/Commands')
 const loadEditors = () => import('./features/Editors')
 const loadGuide = () => import('./features/Guide')
 const loadTour = () => import('./features/Tour')
+const loadSyncQr = () => import('./features/SyncQr')
 
 const Backup = lazy(() => loadBackup().then(m => ({ default: m.Backup })))
 const ShareCard = lazy(() => loadShareCard().then(m => ({ default: m.ShareCard })))
@@ -50,6 +54,7 @@ const Commands = lazy(() => loadCommands().then(m => ({ default: m.Commands })))
 const Editors = lazy(() => loadEditors().then(m => ({ default: m.Editors })))
 const Guide = lazy(() => loadGuide().then(m => ({ default: m.Guide })))
 const Tour = lazy(() => loadTour().then(m => ({ default: m.Tour })))
+const SyncQr = lazy(() => loadSyncQr().then(m => ({ default: m.SyncQr })))
 
 function Panels({
   dashboard,
@@ -63,6 +68,7 @@ function Panels({
   onExported: () => void
 }) {
   const { panel, workspace, page, close, restore } = dashboard
+  const t = useT()
   if (!panel) return null
   const icons = {
     commands: undefined,
@@ -73,16 +79,18 @@ function Panels({
     link: Link2,
     share: Share2,
     guide: Compass,
+    sync: QrCode,
   }
   const titles = {
-    commands: 'Command palette',
-    backup: 'Backup and restore',
-    share: 'Share card',
-    settings: 'Settings',
-    guide: 'Welcome to Vesper',
-    board: panel.kind === 'board' && panel.board ? 'Edit board' : 'New board',
-    link: panel.kind === 'link' && panel.link ? 'Edit link' : 'Add link',
-    page: panel.kind === 'page' && panel.page ? 'Edit page' : 'New page',
+    commands: t('commandPalette'),
+    backup: t('backupAndRestore'),
+    share: t('shareCard'),
+    settings: t('settings'),
+    guide: t('welcomeTitle'),
+    sync: t('syncDevicesTitle'),
+    board: panel.kind === 'board' && panel.board ? t('editBoard') : t('newBoard'),
+    link: panel.kind === 'link' && panel.link ? t('editLink') : t('addLink'),
+    page: panel.kind === 'page' && panel.page ? 'Edit page' : t('newPage'),
   }
   return (
     <Suspense fallback={null}>
@@ -100,6 +108,7 @@ function Panels({
         )}
         {panel.kind === 'share' && <ShareCard page={page} />}
         {panel.kind === 'guide' && <Guide dashboard={dashboard} onStartTour={onStartTour} />}
+        {panel.kind === 'sync' && <SyncQr workspace={workspace} activePage={page} onMerge={onMerge} />}
         {(panel.kind === 'link' || panel.kind === 'board' || panel.kind === 'page') && (
           <Editors
             key={
@@ -118,6 +127,7 @@ function Panels({
 
 export default function App() {
   const dashboard = useDashboard()
+  const t = useT()
   const {
     workspace,
     panel,
@@ -277,6 +287,10 @@ export default function App() {
   }, [preferences.onlineFavicons])
 
   useEffect(() => {
+    setLanguagePreference(preferences.language)
+  }, [preferences.language])
+
+  useEffect(() => {
     document.addEventListener('keydown', shortcut)
     document.addEventListener('paste', pasted)
     return () => {
@@ -285,9 +299,26 @@ export default function App() {
     }
   }, [])
 
-  // Capture quick-add links opened from a Chrome extension, bookmarklet or share sheet.
+  // Capture quick-add links (#add=...) and device sync links (#sync=...) from the URL hash.
+  const applySyncFromHash = useEffectEvent((token: string) => {
+    void decodeSyncToken(token, preferences)
+      .then(incoming => {
+        const summary = mergeWorkspaces(workspace, incoming)
+        handleMerge(summary)
+      })
+      .catch(() => {
+        notify({ message: 'Could not read sync link' })
+      })
+  })
+
   useEffect(() => {
     function captureFromLocation() {
+      const syncToken = extractSyncToken(window.location.hash)
+      if (syncToken) {
+        window.history.replaceState(null, '', window.location.pathname)
+        applySyncFromHash(syncToken)
+        return
+      }
       const draft = parseCaptureUrl(window.location.search, window.location.hash)
       if (!draft) return
       window.history.replaceState(null, '', window.location.pathname)
@@ -397,10 +428,10 @@ export default function App() {
           {notice.message}
           {notice.previous && (
             <button aria-keyshortcuts="Control+Z Meta+Z" onClick={undo}>
-              <Undo2 size={15} /> Undo
+              <Undo2 size={15} /> {t('undo')}
             </button>
           )}
-          <button className="tool" aria-label="Dismiss" onClick={() => notify(null)}>
+          <button className="tool" aria-label={t('dismiss')} onClick={() => notify(null)}>
             <X size={16} />
           </button>
         </div>
@@ -410,9 +441,9 @@ export default function App() {
           <span className="success-icon">
             <Download size={15} strokeWidth={2.4} />
           </span>
-          Time for a local backup
+          {t('backupReminder')}
           <button type="button" onClick={exportScheduledBackup}>
-            Export now
+            {t('exportNow')}
           </button>
           <button
             className="tool"
@@ -428,9 +459,9 @@ export default function App() {
           <span className="success-icon">
             <RefreshCw size={15} strokeWidth={2.4} />
           </span>
-          Time to sync Chrome bookmarks
+          {t('chromeSyncReminder')}
           <button type="button" onClick={() => void runScheduledChromeSync()}>
-            Sync now
+            {t('syncNow')}
           </button>
           <button
             className="tool"
@@ -446,9 +477,9 @@ export default function App() {
           <span className="success-icon">
             <Compass size={15} strokeWidth={2.4} />
           </span>
-          First time here?
+          {t('firstTimeHere')}
           <button type="button" onClick={() => open({ kind: 'guide' })}>
-            Quick guide
+            {t('quickGuide')}
           </button>
           <button className="tool" aria-label="Dismiss welcome" onClick={dismissWelcome}>
             <X size={16} />

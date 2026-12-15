@@ -6,7 +6,6 @@
 
 **A fast, local-first bookmark workspace for your browser, Chrome extension, and phone.**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-vesper--jet.vercel.app-c4b2ff?style=flat-square&labelColor=141528)](https://vesper-jet.vercel.app/)
 [![GitHub stars](https://img.shields.io/github/stars/OSK0020/vesper?style=flat-square&color=f5d777&labelColor=141528)](https://github.com/OSK0020/vesper/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-86e7c1?style=flat-square&labelColor=141528)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-81bafa?style=flat-square&labelColor=141528)](https://www.typescriptlang.org/)
@@ -92,6 +91,7 @@ Normal `Ctrl+T` new tabs stay untouched. You can configure auto-open on startup,
 - **Backups and reminders**: Export a dated JSON copy anytime from **Settings -> Backup & Sync**, or set an automatic reminder (every 7, 14, 30, or custom days). Backups are plain JSON; keep them private.
 - **Online site logos**: For sites that are not in the 130+ bundled icons or Chrome's local cache, Vesper can load favicons via Google/DuckDuckGo (`referrerPolicy="no-referrer"`). Turn off **Online site logos** in **Settings -> Appearance** for strict zero-network offline mode.
 - **Locked-down CSP**: `connect-src 'none'` on app pages, `frame-ancestors 'none'`, `object-src 'none'`, and no third-party scripts or analytics.
+- **Privacy Policy & Disclaimer**: Read [PRIVACY.md](./PRIVACY.md) for Chrome permission disclosures, Chrome Web Store Limited Use compliance, and the MIT "as-is" warranty disclaimer. Always export regular JSON backups.
 
 ---
 

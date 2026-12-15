@@ -59,6 +59,7 @@ export interface Preferences {
   lastBackupAt: string
   chromeSyncIntervalDays: number
   lastChromeSyncAt: string
+  language: 'auto' | 'en' | 'he' | 'es' | 'zh' | 'pt'
 }
 
 export interface Workspace {
@@ -100,6 +101,7 @@ export const defaultPreferences: Preferences = {
   lastBackupAt: '',
   chromeSyncIntervalDays: 7,
   lastChromeSyncAt: '',
+  language: 'en',
 }
 
 export const accents: readonly [string, ...string[]] = [

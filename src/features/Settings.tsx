@@ -5,18 +5,30 @@ import {
   Command,
   Compass,
   Database,
+  Download,
   FilePenLine,
   GitMerge,
   ImagePlus,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Search,
   Share2,
+  ShieldAlert,
+  Trash2,
   X,
 } from 'lucide-react'
+import { languageOptions, useT } from '../i18n'
+import { download } from '../ui/download'
 import { IconLookup } from './IconLookup'
 import { hasChromeBookmarksApi, syncChromeBookmarks } from '../workspace/chromeBookmarks'
-import { decodeNetscapeBookmarks, decodeWorkspace, isNetscapeBookmarksHtml } from '../workspace/codec'
+import {
+  backupFilename,
+  decodeNetscapeBookmarks,
+  decodeWorkspace,
+  encodeWorkspace,
+  isNetscapeBookmarksHtml,
+} from '../workspace/codec'
 import { defaultPreferences } from '../workspace/model'
 import { mergeWorkspaces } from '../workspace/operations'
 import type { Dashboard } from '../workspace/useDashboard'
@@ -310,13 +322,19 @@ export function Settings({
   dashboard,
   onStartTour,
 }: {
-  dashboard: Pick<Dashboard, 'workspace' | 'preferences' | 'open' | 'close' | 'update' | 'commit' | 'page'>
+  dashboard: Pick<
+    Dashboard,
+    'workspace' | 'preferences' | 'open' | 'close' | 'update' | 'commit' | 'factoryReset' | 'page'
+  >
   onStartTour?: () => void
 }) {
-  const { workspace, preferences, open, close, update, commit, page } = dashboard
+  const { workspace, preferences, open, close, update, commit, factoryReset, page } = dashboard
+  const t = useT()
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState<SettingsTab>('all')
   const [confirmReset, setConfirmReset] = useState(false)
+  const [confirmFactoryReset, setConfirmFactoryReset] = useState(false)
+  const [backupExportedBeforeErase, setBackupExportedBeforeErase] = useState(false)
   const [syncState, setSyncState] = useState<{
     busy: boolean
     message?: string
@@ -415,6 +433,7 @@ export function Settings({
     return tab === 'all' || tab === section
   }
 
+  const showLanguage = matches('appearance', 'language hebrew english spanish chinese portuguese rtl i18n locale')
   const showWallpaper = matches(
     'appearance',
     'wallpaper dusk night ocean slate image blur opacity background',
@@ -426,7 +445,8 @@ export function Settings({
     'appearance',
     'cards crystal frosted solid brightness dim normal bright clock 12 24 hidden',
   )
-  const showAppearance = showWallpaper || showSuperDark || showOnlineLogos || showCustomAccent || showCardsClock
+  const showAppearance =
+    showLanguage || showWallpaper || showSuperDark || showOnlineLogos || showCustomAccent || showCardsClock
 
   const showDensity = matches('layout', 'density comfortable compact ultra custom spacing padding font scale')
   const showContrast = matches('layout', 'high contrast borders visibility readability')
@@ -445,15 +465,71 @@ export function Settings({
 
   const showBackupSchedule = matches(
     'sync',
-    'backup reminder schedule auto export interval days sync chrome bookmarks merge import restore',
+    'backup reminder schedule auto export interval days sync chrome bookmarks merge import restore qr phone link device',
   )
   const showSync = showBackupSchedule
 
   const showTools = matches(
     'tools',
-    'edit page command palette share card png quick guide live tour reset settings defaults logos',
+    'edit page command palette share card png quick guide live tour reset settings factory erase delete all data defaults logos privacy license disclaimer',
   )
   const hasAnyResult = showAppearance || showLayout || showHeader || showBehavior || showSync || showTools
+
+  if (confirmFactoryReset) {
+    return (
+      <div className="space-y-5 text-sm">
+        <div className="space-y-2">
+          <h3 className="font-semibold text-base text-error">Erase all local data?</h3>
+          <p className="text-base-content/75">
+            This permanently deletes all pages, boards, bookmarks, custom logos, wallpapers, and settings stored
+            in this browser. This action cannot be undone.
+          </p>
+          <p className="rounded-field bg-warning/10 p-3 text-xs leading-relaxed text-base-content/85">
+            Vesper stores everything locally with no cloud copy. Export a JSON backup first if you might want
+            your bookmarks back later.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              const blob = new Blob([encodeWorkspace(workspace)], { type: 'application/json' })
+              download(blob, backupFilename())
+              setBackupExportedBeforeErase(true)
+            }}
+          >
+            <Download size={15} />
+            {backupExportedBeforeErase ? 'Backup saved' : 'Export backup first'}
+          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              autoFocus
+              className="btn btn-ghost"
+              onClick={() => {
+                setConfirmFactoryReset(false)
+                setBackupExportedBeforeErase(false)
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-error"
+              onClick={() => {
+                setConfirmFactoryReset(false)
+                setBackupExportedBeforeErase(false)
+                factoryReset()
+              }}
+            >
+              Erase everything
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (confirmReset) {
     return (
@@ -534,7 +610,17 @@ export function Settings({
 
       {showAppearance && (
         <section className="space-y-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">Appearance</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
+            {t('tabAppearance')}
+          </h3>
+          {showLanguage && (
+            <AppearanceSelect
+              label={t('languageLabel')}
+              value={preferences.language}
+              options={languageOptions}
+              onChange={language => update({ language })}
+            />
+          )}
           {showWallpaper && <Wallpaper preferences={preferences} update={update} />}
           {showSuperDark && (
             <SettingToggle
@@ -824,8 +910,25 @@ export function Settings({
       {showSync && (
         <section className="space-y-4 border-t border-base-content/10 pt-4">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
-            Backup &amp; Sync
+            {t('tabSync')}
           </h3>
+
+          <div className="space-y-2.5 rounded-box bg-base-200 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-sm">{t('syncLinkQr')}</p>
+                <small>{t('syncLinkQrDesc')}</small>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary shrink-0"
+                onClick={() => open({ kind: 'sync' })}
+              >
+                <QrCode size={15} />
+                {t('openSyncQr')}
+              </button>
+            </div>
+          </div>
 
           <div className="space-y-3 rounded-box bg-base-200 p-3.5">
             <div>
@@ -1031,6 +1134,43 @@ export function Settings({
               Reset all settings
               <ChevronRight />
             </button>
+            <button
+              type="button"
+              className="text-error"
+              onClick={() => {
+                setBackupExportedBeforeErase(false)
+                setConfirmFactoryReset(true)
+              }}
+            >
+              <Trash2 />
+              Factory reset (erase all data)
+              <ChevronRight />
+            </button>
+          </div>
+          <div className="mt-2 flex items-start gap-2.5 rounded-box bg-base-200/80 p-3 text-xs leading-relaxed text-base-content/70">
+            <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warning" />
+            <p>
+              <strong>Legal Disclaimer:</strong> Vesper is free, open-source software (MIT) provided
+              &ldquo;as-is&rdquo; without warranty of any kind. All bookmarks and settings are stored locally in
+              your browser with no cloud backup. You are responsible for exporting regular JSON backups.{' '}
+              <a
+                href="https://github.com/OSK0020/vesper/blob/main/PRIVACY.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-base-content"
+              >
+                Privacy &amp; Disclaimer
+              </a>{' '}
+              ·{' '}
+              <a
+                href="https://github.com/OSK0020/vesper/blob/main/LICENSE"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-base-content"
+              >
+                MIT License
+              </a>
+            </p>
           </div>
         </section>
       )}

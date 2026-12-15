@@ -191,6 +191,11 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     defaultPreferences.chromeSyncIntervalDays,
   )
   const lastChromeSyncAt = optionalString(raw.lastChromeSyncAt, defaultPreferences.lastChromeSyncAt)
+  const language = optionalChoice(
+    raw.language,
+    ['auto', 'en', 'he', 'es', 'zh', 'pt'],
+    defaultPreferences.language,
+  )
 
   return {
     glassMode,
@@ -225,6 +230,7 @@ function readPreferences(raw: unknown, fallback?: Preferences): Preferences {
     lastBackupAt,
     chromeSyncIntervalDays,
     lastChromeSyncAt,
+    language,
   }
 }
 

@@ -706,3 +706,11 @@ html:has(.workspace[data-super-dark='true']) {
     padding: 0 4px;
   }
 }
+
+/* Keep hostnames/URLs LTR even when RTL language (Hebrew) is active */
+[dir='rtl'] .domain,
+[dir='rtl'] code,
+[dir='rtl'] input[type='url'] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
