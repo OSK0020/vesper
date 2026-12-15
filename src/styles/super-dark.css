@@ -714,3 +714,82 @@ html:has(.workspace[data-super-dark='true']) {
   direction: ltr;
   unicode-bidi: isolate;
 }
+
+/* Comprehensive RTL layout support (Hebrew) without touching default LTR stylesheets */
+[dir='rtl'] .masthead time {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir='rtl'] .tools .btn {
+  margin-left: 0;
+  margin-right: 12px;
+}
+
+@media (max-width: 760px) {
+  [dir='rtl'] .tools .btn {
+    margin-right: 8px;
+  }
+}
+
+[dir='rtl'] .search-field input {
+  margin-left: 0;
+  margin-right: 10px;
+}
+
+[dir='rtl'] .view-switch {
+  direction: ltr;
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir='rtl'] .row a {
+  width: 100%;
+}
+
+[dir='rtl'] .row .edit {
+  right: auto;
+  left: 4px;
+}
+
+[dir='rtl'] .row .domain {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir='rtl'] .row:hover .domain,
+[dir='rtl'] .row:focus-within .domain {
+  padding-right: 0;
+  padding-left: 34px;
+}
+
+[dir='rtl'] .dialog-heading .tool {
+  margin-left: -5px;
+  margin-right: auto;
+}
+
+[dir='rtl'] .actions button,
+[dir='rtl'] .command {
+  text-align: right;
+}
+
+[dir='rtl'] .actions button svg:last-child {
+  margin-left: 0;
+  margin-right: auto;
+  transform: scaleX(-1);
+}
+
+[dir='rtl'] .actions button:hover svg:last-child {
+  transform: scaleX(-1) translateX(3px);
+}
+
+[dir='rtl'] .notification {
+  right: auto;
+  left: 24px;
+}
+
+@media (max-width: 640px) {
+  [dir='rtl'] .notification {
+    left: 14px;
+  }
+}

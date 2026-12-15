@@ -22,6 +22,7 @@ import {
 import { buildBookmarklet } from '../workspace/capture'
 import { dedupePageLinks, sortPageLinks } from '../workspace/operations'
 import { matchesLink } from '../workspace/search'
+import { safeHttpUrl } from '../workspace/model'
 import { SymbolIcon } from '../ui/Icons'
 import { SiteIcon } from '../ui/SiteIcon'
 import type { Dashboard } from '../workspace/useDashboard'
@@ -186,7 +187,8 @@ function matches(
             icon: <SiteIcon url={link.url} icon={link.icon} />,
             link: true,
             run: () => {
-              window.open(link.url, '_blank', 'noopener,noreferrer')
+              const safe = safeHttpUrl(link.url)
+              if (safe) window.open(safe, '_blank', 'noopener,noreferrer')
               close()
             },
           })

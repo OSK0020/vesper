@@ -308,16 +308,6 @@ function SettingToggle({
 
 type SettingsTab = 'all' | 'appearance' | 'layout' | 'header' | 'behavior' | 'sync' | 'tools'
 
-const settingsTabs: readonly [SettingsTab, string][] = [
-  ['all', 'All'],
-  ['appearance', 'Appearance'],
-  ['layout', 'Layout'],
-  ['header', 'Header'],
-  ['behavior', 'Behavior'],
-  ['sync', 'Backup & Sync'],
-  ['tools', 'Tools'],
-]
-
 export function Settings({
   dashboard,
   onStartTour,
@@ -565,19 +555,19 @@ export function Settings({
     <div className="settings">
       <div className="space-y-2.5 pb-1">
         <div className="relative flex items-center">
-          <Search size={15} className="pointer-events-none absolute left-3 text-base-content/50" />
+          <Search size={15} className="pointer-events-none absolute start-3 text-base-content/50" />
           <input
             type="search"
-            className="input input-sm w-full pl-9 pr-8"
-            aria-label="Search settings"
-            placeholder="Search settings…"
+            className="input input-sm w-full ps-9 pe-8"
+            aria-label={t('searchSettings')}
+            placeholder={t('searchSettings')}
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
           {query && (
             <button
               type="button"
-              className="tool absolute right-1"
+              className="tool absolute end-1"
               aria-label="Clear settings search"
               onClick={() => setQuery('')}
             >
@@ -587,7 +577,17 @@ export function Settings({
         </div>
         {!normalized && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Settings categories">
-            {settingsTabs.map(([id, label]) => (
+            {(
+              [
+                ['all', t('tabAll')],
+                ['appearance', t('tabAppearance')],
+                ['layout', t('tabLayout')],
+                ['header', t('tabHeader')],
+                ['behavior', t('tabBehavior')],
+                ['sync', t('tabSync')],
+                ['tools', t('tabTools')],
+              ] as const
+            ).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -624,16 +624,16 @@ export function Settings({
           {showWallpaper && <Wallpaper preferences={preferences} update={update} />}
           {showSuperDark && (
             <SettingToggle
-              label="Super Dark"
-              description="Pure black theme with no wallpaper or blur."
+              label={t('superDark')}
+              description={t('superDarkDesc')}
               checked={preferences.superDark}
               onChange={superDark => update({ superDark })}
             />
           )}
           {showOnlineLogos && (
             <SettingToggle
-              label="Online site logos"
-              description="Load favicons for unvisited sites automatically. Turn off for strict offline mode."
+              label={t('onlineLogos')}
+              description={t('onlineLogosDesc')}
               checked={preferences.onlineFavicons}
               onChange={onlineFavicons => update({ onlineFavicons })}
             />
@@ -725,12 +725,12 @@ export function Settings({
       {showLayout && (
         <section className="space-y-3 border-t border-base-content/10 pt-4">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
-            Layout &amp; Minimal
+            {t('tabLayout')}
           </h3>
           {showDensity && (
             <div className="space-y-3">
               <AppearanceSelect
-                label="Density"
+                label={t('density')}
                 value={preferences.density}
                 options={[
                   ['comfortable', 'Comfortable'],
@@ -781,8 +781,8 @@ export function Settings({
           {showContrast && (
             <div className="space-y-3">
               <SettingToggle
-                label="High contrast"
-                description="Brighter text and clearer borders."
+                label={t('highContrast')}
+                description={t('highContrastDesc')}
                 checked={preferences.highContrast}
                 onChange={highContrast => update({ highContrast })}
               />
@@ -808,15 +808,15 @@ export function Settings({
           )}
           {showMono && (
             <SettingToggle
-              label="Monospace font"
-              description="Use a monospace font across boards and links."
+              label={t('monoFont')}
+              description={t('monoFontDesc')}
               checked={preferences.monoFont}
               onChange={monoFont => update({ monoFont })}
             />
           )}
           {showDomains && (
             <SettingToggle
-              label="Show domains"
+              label={t('showDomains')}
               description="Display website hostnames next to bookmark titles."
               checked={preferences.showDomains}
               onChange={showDomains => update({ showDomains })}
@@ -824,7 +824,7 @@ export function Settings({
           )}
           {showCounts && (
             <SettingToggle
-              label="Show link counts"
+              label={t('showCounts')}
               description="Display board counts and page bookmark totals."
               checked={preferences.showCounts}
               onChange={showCounts => update({ showCounts })}
@@ -835,9 +835,11 @@ export function Settings({
 
       {showHeader && (
         <section className="space-y-3 border-t border-base-content/10 pt-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">Header</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
+            {t('tabHeader')}
+          </h3>
           <SettingToggle
-            label="Greeting"
+            label={t('showGreeting')}
             description="Show a calm time-of-day greeting in the header."
             checked={preferences.showGreeting}
             onChange={showGreeting => update({ showGreeting })}
@@ -1097,7 +1099,7 @@ export function Settings({
             <div className="actions">
               <button onClick={() => open({ kind: 'backup' })}>
                 <Database />
-                Backup and restore
+                {t('backupAndRestore')}
                 <ChevronRight />
               </button>
             </div>
@@ -1107,7 +1109,9 @@ export function Settings({
 
       {showTools && (
         <section className="space-y-3 border-t border-base-content/10 pt-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">Tools</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-base-content/50">
+            {t('tabTools')}
+          </h3>
           <IconLookup page={page} />
           <div className="actions">
             <button onClick={() => open({ kind: 'page', page })}>
@@ -1117,17 +1121,17 @@ export function Settings({
             </button>
             <button onClick={() => open({ kind: 'commands' })}>
               <Command />
-              Command palette
+              {t('commandPalette')}
               <ChevronRight />
             </button>
             <button onClick={() => open({ kind: 'share' })}>
               <Share2 />
-              Share card
+              {t('shareCard')}
               <ChevronRight />
             </button>
             <button onClick={() => open({ kind: 'guide' })}>
               <Compass />
-              Quick guide
+              {t('quickGuide')}
               <ChevronRight />
             </button>
             {onStartTour && (
@@ -1139,7 +1143,7 @@ export function Settings({
             )}
             <button type="button" onClick={() => setConfirmReset(true)}>
               <RotateCcw />
-              Reset all settings
+              {t('resetAllSettings')}
               <ChevronRight />
             </button>
             <button

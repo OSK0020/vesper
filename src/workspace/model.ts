@@ -148,6 +148,19 @@ export function normalizeUrl(value: string): string | null {
   }
 }
 
+// Render-time guard: only http(s) URLs without credentials may become links.
+export function safeHttpUrl(value: string): string | undefined {
+  try {
+    const target = new URL(value)
+    if ((target.protocol !== 'https:' && target.protocol !== 'http:') || target.username || target.password) {
+      return undefined
+    }
+    return target.href
+  } catch {
+    return undefined
+  }
+}
+
 // Backups can contain arbitrary icon strings. Only display self-contained raster images.
 export function isEmbeddedLogo(value?: string): value is string {
   return (

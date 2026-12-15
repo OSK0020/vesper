@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { timeGreeting } from '../src/workspace/greeting.ts'
-import { domain, isBoardColor, isColumn, isEmbeddedLogo, normalizeUrl } from '../src/workspace/model.ts'
+import {
+  domain,
+  isBoardColor,
+  isColumn,
+  isEmbeddedLogo,
+  normalizeUrl,
+  safeHttpUrl,
+} from '../src/workspace/model.ts'
 import { isLocalWallpaper, wallpaperKind } from '../src/workspace/wallpaper.ts'
 
 test('normalizeUrl validates schemes, ports, credentials and control characters', () => {
@@ -23,6 +30,12 @@ test('normalizeUrl validates schemes, ports, credentials and control characters'
   ]) {
     assert.equal(normalizeUrl(bad), null, `expected "${bad}" to be rejected`)
   }
+
+  assert.equal(safeHttpUrl('https://github.com/OSK0020/vesper'), 'https://github.com/OSK0020/vesper')
+  assert.equal(safeHttpUrl('http://localhost:5173/'), 'http://localhost:5173/')
+  assert.equal(safeHttpUrl('javascript:alert(1)'), undefined)
+  assert.equal(safeHttpUrl('data:text/html,<script>1</script>'), undefined)
+  assert.equal(safeHttpUrl('https://user:pass@example.com/'), undefined)
 })
 
 test('isEmbeddedLogo accepts only bounded raster data URLs', () => {

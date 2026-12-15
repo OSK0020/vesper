@@ -3,7 +3,7 @@ import { ArrowUpRight, Ellipsis, GripVertical, Pencil, Plus } from 'lucide-react
 import { Constellation } from '../ui/Constellation'
 import { SymbolIcon } from '../ui/Icons'
 import { SiteIcon } from '../ui/SiteIcon'
-import { domain, type Board } from '../workspace/model'
+import { domain, safeHttpUrl, type Board } from '../workspace/model'
 import type { Dashboard } from '../workspace/useDashboard'
 import type { BoardDragHandlers } from './useBoardDrag'
 
@@ -154,7 +154,7 @@ const BookmarkList = memo(function BookmarkList({ board, open, privacy, moving, 
           <a
             className="flex min-w-0 items-center"
             draggable
-            href={link.url}
+            href={safeHttpUrl(link.url)}
             target="_blank"
             rel="noopener noreferrer"
           >

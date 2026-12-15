@@ -32,7 +32,7 @@ export function Boards({ dashboard }: { dashboard: Dashboard }) {
           <span aria-hidden="true" className="size-1 rounded-full bg-primary/80" />
           {linkCount} {linkCount === 1 ? t('link') : t('links')}
         </span>
-        <div className="view-switch ml-auto">
+        <div className="view-switch ms-auto">
           <button
             className="tool"
             aria-label={t('gridView')}

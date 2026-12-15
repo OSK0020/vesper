@@ -3,7 +3,7 @@ import { ArrowUpRight, Command, Eye, EyeOff, Plus, Search, Settings, Share2, X }
 import { useT } from '../i18n'
 import { SymbolIcon } from '../ui/Icons'
 import type { Dashboard } from '../workspace/useDashboard'
-import type { Preferences } from '../workspace/model'
+import { safeHttpUrl, type Preferences } from '../workspace/model'
 
 export function Header({ dashboard }: { dashboard: Dashboard }) {
   const { workspace, page, preferences, mobileFocused, open, update, selectPage } = dashboard
@@ -44,7 +44,7 @@ export function Header({ dashboard }: { dashboard: Dashboard }) {
           </button>
         </nav>
       )}
-      <div className="tools ml-auto flex items-center">
+      <div className="tools ms-auto flex items-center">
         <a
           href="https://github.com/OSK0020/vesper"
           target="_blank"
@@ -207,7 +207,8 @@ export function Masthead({
             }
             const { filtering, firstLink } = dashboard.results
             if (e.key === 'Enter' && filtering && firstLink) {
-              window.open(firstLink.url, '_blank', 'noopener,noreferrer')
+              const safe = safeHttpUrl(firstLink.url)
+              if (safe) window.open(safe, '_blank', 'noopener,noreferrer')
             }
           }}
         />
