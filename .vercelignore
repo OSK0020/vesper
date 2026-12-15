@@ -12,6 +12,7 @@
 !src/main.tsx
 !src/index.css
 !src/features
+!src/i18n
 !src/ui
 !src/workspace
 !src/styles
