@@ -81,12 +81,12 @@ function matches(
       },
     },
     {
-      label: 'Sort links A–Z',
+      label: 'Sort links A-Z',
       icon: <ArrowDownAZ />,
       detail: 'Current page',
       run: () => {
         const sorted = sortPageLinks(workspace, pageId)
-        if (sorted !== workspace) commit(sorted, 'Sorted links A–Z')
+        if (sorted !== workspace) commit(sorted, 'Sorted links A-Z')
         else notify({ message: 'Links are already sorted' })
         close()
       },

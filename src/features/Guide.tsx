@@ -9,7 +9,7 @@ const steps = [
     heading: 'Your private bookmark workspace',
     body: 'Organize links into pages and boards, switch between Grid and List views, and drag links or boards to reorder them. Everything stays locally in your browser with zero tracking.',
     tips: [
-      'Click any page tab at the top or press 1–9 to switch collections.',
+      'Click any page tab at the top or press 1 to 9 to switch collections.',
       'Drag a board header to move columns, or drag any link between boards.',
       'Enable Privacy blur anytime to hide link titles until hover or focus.',
     ],
@@ -29,19 +29,19 @@ const steps = [
     heading: 'Import from your browser in seconds',
     body: 'Bring your existing bookmarks without manual copying.',
     tips: [
-      'Import Chrome, Edge, Firefox or Safari bookmarks (.html) — folders and embedded icons come along offline.',
+      'Import Chrome, Edge, Firefox, or Safari bookmarks (.html) with their folders and icons.',
       'Also supports LumiList exports and full Vesper JSON backups.',
       'Export a JSON backup anytime to keep a personal copy.',
     ],
   },
   {
     icon: Sparkles,
-    heading: 'Save from any website (Extension-ready)',
-    body: 'Vesper already supports 1-click capture links (#add=...) that keep saved URLs private in the URL hash.',
+    heading: 'Save from any website',
+    body: 'Vesper supports 1-click capture links (#add=...) that keep saved URLs private in the URL hash.',
     tips: [
-      'Copy the Quick-Add Bookmarklet below and save it to your Chrome bookmarks bar to clip any page in 1 click today.',
-      'When you add the Chrome Extension later, it connects directly to this exact flow and embeds site logos locally.',
-      'Use Edit link → Choose logo to attach a custom icon to any site.',
+      'Copy the Quick-Add Bookmarklet below and save it to your bookmarks bar to clip any page in one click.',
+      'The Chrome Extension connects to this same flow and captures site logos locally.',
+      'Use Edit link > Choose logo to attach a custom icon to any site.',
     ],
   },
 ] as const

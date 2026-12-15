@@ -142,7 +142,7 @@ export function Backup({ workspace, onRestore, onMerge, onExported, onReset }: B
           info:
             result.scannedLinks === 0
               ? 'Chrome returned 0 bookmarks in this browser profile.'
-              : `Scanned ${result.scannedLinks} Chrome bookmarks — all ${result.skippedDuplicates} are already on this page.`,
+              : `Scanned ${result.scannedLinks} Chrome bookmarks. All ${result.skippedDuplicates} are already on this page.`,
         })
         return
       }
@@ -285,7 +285,7 @@ export function Backup({ workspace, onRestore, onMerge, onExported, onReset }: B
             <h3 className="font-semibold">Merge new bookmarks</h3>
             <p className="mt-1 text-xs text-base-content/65">
               {canSyncChrome
-                ? 'Pull directly from Chrome or merge a browser HTML export — keeps all existing boards intact.'
+                ? 'Pull directly from Chrome or merge a browser HTML export without touching your existing boards.'
                 : 'Merge a browser HTML bookmarks export without replacing your workspace or adding duplicates.'}
             </p>
           </div>

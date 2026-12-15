@@ -55,9 +55,11 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
-# Separate local Next.js project and local chat history
+# Separate local Next.js project, local chat history, and agent tooling
 /homepage/
 _chat_history/
+.agents/
+skills-lock.json
 
 # Editors, temporary files and OS metadata
 .vscode/*

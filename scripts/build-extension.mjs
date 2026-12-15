@@ -23,7 +23,7 @@ for (const entry of ['background.js', 'options.html', 'options.js', 'icons']) {
 const manifest = JSON.parse(readFileSync(join('extension', 'manifest.json'), 'utf8'))
 manifest.name = 'Vesper · Bookmarks'
 manifest.description =
-  'Your private offline Vesper bookmark workspace — opens once as a pinned tab and saves pages with local favicon capture.'
+  'Your private offline Vesper bookmark workspace. Opens once as a pinned tab and saves pages with local icons.'
 delete manifest.chrome_url_overrides
 writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
 

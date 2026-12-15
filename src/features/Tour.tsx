@@ -11,12 +11,12 @@ const tourSteps: readonly [TourStep, ...TourStep[]] = [
   {
     selector: '.topbar .pages, .topbar .brand',
     title: 'Pages & collections',
-    body: 'Switch between bookmark pages here, or press 1–9 on your keyboard. On mobile, Vesper focuses on one page while keeping all others safely saved.',
+    body: 'Switch between bookmark pages here, or press 1 to 9 on your keyboard. On mobile, Vesper focuses on one page while keeping the rest saved.',
   },
   {
     selector: '.search-field',
     title: 'Instant filter & Command Palette',
-    body: 'Press / to filter links on this page, or press Ctrl+K to run any command — sort links, remove duplicates, or copy the bookmarklet.',
+    body: 'Press / to filter links on this page, or Ctrl+K to run commands like sorting links, removing duplicates, or copying the bookmarklet.',
   },
   {
     selector: '.topbar .btn-primary',
@@ -31,7 +31,7 @@ const tourSteps: readonly [TourStep, ...TourStep[]] = [
   {
     selector: 'button[aria-label="Settings"]',
     title: 'Super Dark, Sync & Backup Schedule',
-    body: 'Open Settings to search all options, toggle Super Dark / Ultra Compact / High Contrast, sync Chrome bookmarks without duplicates, or schedule local backup reminders.',
+    body: 'Open Settings to search all options, switch to Super Dark or compact density, sync Chrome bookmarks, or set backup reminders.',
   },
 ]
 

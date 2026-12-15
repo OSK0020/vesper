@@ -344,7 +344,7 @@ export function Settings({
           busy: false,
           message:
             result.skippedDuplicates > 0
-              ? `Already up to date — ${result.skippedDuplicates} existing bookmarks skipped.`
+              ? `Already up to date (${result.skippedDuplicates} existing bookmarks skipped).`
               : 'No new bookmarks found in this file.',
         })
         return
@@ -385,7 +385,7 @@ export function Settings({
           message:
             result.scannedLinks === 0
               ? 'Chrome returned 0 bookmarks in this browser profile.'
-              : `Scanned ${result.scannedLinks} Chrome bookmarks — all ${result.skippedDuplicates} are already on this page.`,
+              : `Scanned ${result.scannedLinks} Chrome bookmarks. All ${result.skippedDuplicates} are already on this page.`,
         })
         return
       }
@@ -539,7 +539,7 @@ export function Settings({
           {showSuperDark && (
             <SettingToggle
               label="Super Dark"
-              description="Ultra-minimal pure black mode with no wallpaper or blur."
+              description="Pure black theme with no wallpaper or blur."
               checked={preferences.superDark}
               onChange={superDark => update({ superDark })}
             />
@@ -696,7 +696,7 @@ export function Settings({
             <div className="space-y-3">
               <SettingToggle
                 label="High contrast"
-                description="Boost text brightness and border definition for maximum clarity."
+                description="Brighter text and clearer borders."
                 checked={preferences.highContrast}
                 onChange={highContrast => update({ highContrast })}
               />
@@ -723,7 +723,7 @@ export function Settings({
           {showMono && (
             <SettingToggle
               label="Monospace font"
-              description="Use a clean monospace typeface across boards and links."
+              description="Use a monospace font across boards and links."
               checked={preferences.monoFont}
               onChange={monoFont => update({ monoFont })}
             />
@@ -831,7 +831,7 @@ export function Settings({
             <div>
               <p className="font-medium text-sm">Pull &amp; Merge Bookmarks</p>
               <small>
-                Adds only new bookmarks into boards with zero duplicates — never replaces your workspace.
+                Adds only new bookmarks into boards without duplicates or overwriting your workspace.
               </small>
             </div>
             <input
@@ -910,7 +910,7 @@ export function Settings({
               {preferences.chromeSyncIntervalDays > 0 &&
                 ![1, 7, 14, 30].includes(preferences.chromeSyncIntervalDays) && (
                   <label className="flex items-center justify-between gap-3 text-xs">
-                    <span>Every N days (1–365)</span>
+                    <span>Every N days (1 to 365)</span>
                     <input
                       type="number"
                       className="input input-sm w-24"
@@ -962,7 +962,7 @@ export function Settings({
               />
               {preferences.backupIntervalDays > 0 && ![7, 14, 30].includes(preferences.backupIntervalDays) && (
                 <label className="flex items-center justify-between gap-3 text-xs">
-                  <span>Every N days (1–365)</span>
+                  <span>Every N days (1 to 365)</span>
                   <input
                     type="number"
                     className="input input-sm w-24"

@@ -91,25 +91,25 @@ test('timeGreeting covers all four time bands and formats optional names', () =>
   for (const hour of [5, 8, 11]) {
     assert.deepEqual(timeGreeting(at(hour)), {
       headline: 'Good morning',
-      note: 'Fresh start — everything stays saved locally.',
+      note: 'Everything is saved locally.',
     })
   }
   for (const hour of [12, 15, 17]) {
     assert.deepEqual(timeGreeting(at(hour)), {
       headline: 'Good afternoon',
-      note: 'Stay in flow — your workspace is right here.',
+      note: 'Your links are right where you left them.',
     })
   }
   for (const hour of [18, 20, 21]) {
     assert.deepEqual(timeGreeting(at(hour)), {
       headline: 'Good evening',
-      note: 'Winding down — everything stays saved locally.',
+      note: 'Saved locally in your browser.',
     })
   }
   for (const hour of [22, 23, 0, 2, 4]) {
     assert.deepEqual(timeGreeting(at(hour)), {
       headline: 'Late night',
-      note: 'Quiet session — saved locally in your browser.',
+      note: 'Saved locally in your browser.',
     })
   }
 

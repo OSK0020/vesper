@@ -674,3 +674,35 @@ html:has(.workspace[data-super-dark='true']) {
 .workspace[data-custom-accent='true'] :focus-visible {
   outline-color: var(--color-primary);
 }
+
+/* Topbar external GitHub repo link */
+.tools .repo-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  min-width: 38px;
+  padding: 0 7px;
+  text-decoration: none;
+}
+
+.tools .repo-ext {
+  align-self: flex-start;
+  margin-top: 6px;
+  opacity: 0.7;
+  transition: transform 150ms ease, opacity 150ms ease;
+}
+
+.tools .repo-link:hover .repo-ext {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
+@media (max-width: 760px) {
+  .tools .repo-link {
+    min-width: 32px;
+    padding: 0 4px;
+  }
+}

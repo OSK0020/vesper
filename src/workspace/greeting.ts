@@ -6,23 +6,23 @@ export function timeGreeting(date: Date, name?: string): { headline: string; not
   if (hour >= 5 && hour <= 11) {
     return {
       headline: `Good morning${suffix}`,
-      note: 'Fresh start — everything stays saved locally.',
+      note: 'Everything is saved locally.',
     }
   }
   if (hour >= 12 && hour <= 17) {
     return {
       headline: `Good afternoon${suffix}`,
-      note: 'Stay in flow — your workspace is right here.',
+      note: 'Your links are right where you left them.',
     }
   }
   if (hour >= 18 && hour <= 21) {
     return {
       headline: `Good evening${suffix}`,
-      note: 'Winding down — everything stays saved locally.',
+      note: 'Saved locally in your browser.',
     }
   }
   return {
     headline: `Late night${suffix}`,
-    note: 'Quiet session — saved locally in your browser.',
+    note: 'Saved locally in your browser.',
   }
 }

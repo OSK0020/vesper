@@ -1,66 +1,121 @@
+<div align="center">
+
+<img src="./public/favicon.svg" alt="Vesper logo" width="68" height="68" />
+
 # Vesper
 
-Vesper is a personal, local-first bookmark dashboard for a browser start page. Each page holds boards of links. You can drag a board by its header, move links between boards, or use the editors to move items across pages. Vesper shows a starter collection on first use, after a reset or as a temporary fallback if it cannot read your saved workspace.
+**A fast, local-first bookmark workspace for your browser, Chrome extension, and phone.**
 
-Vesper is an open-source bookmark dashboard inspired by LumiList.
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-vesper--jet.vercel.app-c4b2ff?style=flat-square&labelColor=141528)](https://vesper-jet.vercel.app/)
+[![GitHub stars](https://img.shields.io/github/stars/OSK0020/vesper?style=flat-square&color=f5d777&labelColor=141528)](https://github.com/OSK0020/vesper/stargazers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-86e7c1?style=flat-square&labelColor=141528)](./LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-81bafa?style=flat-square&labelColor=141528)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-19-67dfbe?style=flat-square&labelColor=141528)](https://react.dev/)
+[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3%20Extension-ffb681?style=flat-square&labelColor=141528)](#chrome-extension)
+[![Zero Tracking](https://img.shields.io/badge/Data-100%25%20Local-86e7c1?style=flat-square&labelColor=141528)](#privacy-and-storage)
 
-![Vesper showing the Home dashboard with six boards](./docs/preview.jpg)
+<br />
 
-[See the mobile layout](./docs/mobile.jpg)
+<img src="./docs/preview.jpg" alt="Vesper dashboard showing bookmark boards on the Home page" width="100%" />
+
+</div>
+
+---
+
+## Why Vesper?
+
+Most bookmark managers either lock your links behind an account or hijack every new tab you open. Vesper stays local in your browser, organizes links into clean pages and boards, and lets you customize the layout down to the pixel.
+
+- **Pages, boards, and drag-and-drop**: Group links into pages and boards, drag boards across columns, move links between boards, and switch between Grid and List views.
+- **Super Dark and custom layout**: Switch to pure black Super Dark mode, pick a custom accent color, adjust density (Comfortable, Compact, Ultra compact, or custom spacing/padding/font scale/corners), tune contrast and borders, or toggle monospace font.
+- **Chrome Extension (MV3)**: Opens once as a single pinned tab on startup without touching normal `Ctrl+T`. Save any page with `Alt+Shift+V`, the toolbar button, or right-click.
+- **Chrome bookmark sync without duplicates**: Inside the extension, pull all your Chrome bookmark folders in one click with optional sync reminders. On the web, merge any browser HTML bookmarks export (`Chrome`, `Edge`, `Firefox`, `Safari`) with zero duplicates.
+- **Site logos that work everywhere**: 130+ bundled brand icons, local Chrome favicon cache lookup inside the extension, optional online icon lookup for unvisited sites, and custom image uploads.
+- **Offline mobile PWA**: Install Vesper on your phone. Mobile view focuses on one page so it stays fast and uncluttered while keeping every other page saved.
+- **30-step Undo/Redo**: Works with `Ctrl+Z` / `Ctrl+Shift+Z` (including non-English keyboard layouts).
+
+> Mobile preview: [docs/mobile.jpg](./docs/mobile.jpg)
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `/` | Filter boards and links on the current page (`Enter` opens the first match) |
+| `Ctrl+K` / `Cmd+K` | Open the Command Palette (search all pages, sort A-Z, remove duplicates, copy bookmarklet) |
+| `N` | Add a new link |
+| `Ctrl+V` / `Cmd+V` | Paste any `https://` URL anywhere on the page to add it right away |
+| `1` to `9` | Switch between pages |
+| `P` | Toggle Privacy blur (hides link titles until hover or focus) |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / Redo (up to 30 steps) |
+| `?` | Open the Quick Guide |
+| `Alt+Shift+V` | Save the active Chrome tab to Vesper (when the Chrome Extension is installed) |
+
+---
 
 ## Run locally
 
-Use Node 24 and npm. The test runner uses Node's built-in TypeScript support.
+Requires Node 24+ and npm.
 
 ```sh
+git clone https://github.com/OSK0020/vesper.git
+cd vesper
 npm ci
 npm run dev
 ```
 
-On Windows systems where PowerShell blocks npm scripts, use `npm.cmd` and `npx.cmd`. The production build is a static site in `dist/`. Serve it at the origin root.
+On Windows PowerShell where `npm.ps1` is restricted, use `npm.cmd` and `npx.cmd`.
 
-## Build and deploy
+---
 
-Run `npm run build` from the repository root after `npm ci`. Install development dependencies too. The build checks TypeScript in the app, tests and tooling before Vite writes the site to `dist/`. Run `npm run preview` to inspect that output locally.
+## Chrome Extension
 
-Vercel uses the repository root, the Vite preset and `dist/` as the output directory. The rewrite in `vercel.json` serves the app shell for client routes. The [Vercel upload rules](./.vercelignore) limit CLI uploads to build inputs and exclude local bookmark exports, documentation and agent tooling. For a static host, publish only the contents of `dist/`.
-
-Bookmarks are stored in the browser for each origin. A deployment starts with its own workspace. Use **Settings → Backup and restore** to transfer a collection between origins.
-
-## Using Vesper
-
-| Action | How |
-| --- | --- |
-| Search this page | Press `/` and type a board, title, domain, URL or note. Enter opens the first match. |
-| Find a link on any page | Press Ctrl+K or Cmd+K. Use the arrow keys and Enter to select a result. Escape closes the dialog. |
-| Add a link | Choose **Add link** or a board’s plus button. Enter a web address and optionally a title and notes. You can create a board while saving. |
-| Change a logo | Select **Choose logo** in the link editor to use a PNG, JPEG, WebP or ICO file up to 4 MB. **Reset logo** restores automatic selection. |
-| Edit or move | Hover over or focus a link to reveal its pencil. On touch devices the pencil stays visible. A board’s options button opens its editor. |
-| Customize a board | Tab into the color or icon picker, then use arrows to change the selection. Home and End select the first and last option. |
-| Undo an edit | While the Undo message is visible, click Undo or press Ctrl+Z or Cmd+Z outside the search field and dialogs. |
-| Organize pages | Use the plus beside the page tabs to create one. Rename or delete the current page from **Settings**. |
-| Adjust the view | Switch between grid and list. Settings controls the clock, card finish, brightness, wallpaper, blur and opacity. |
-| Share a summary | Download a 1200 × 630 PNG of the current page name and counts. No link titles or addresses appear in it. |
-
-## Storage and privacy
-
-Vesper saves a versioned document under `vesper_workspace_v3` in browser local storage. Each browser profile and origin has its own workspace. The first edit migrates any recognized older Vesper data while leaving the old keys intact. If storage is blocked, corrupt or full, a warning explains when edits are temporary. Export your current workspace before closing that tab.
-
-The app stores your collection in this browser. Vesper checks your custom logo first, then a bundled catalog, then shows the site’s initial. It never sends a bookmark domain to a favicon service. You can keep editing an open page offline. A fresh load requires the site to be available. Following a link opens its destination in a new tab.
-
-To customize the wallpaper, select a PNG, JPEG or WebP file up to 12 MB on this device. Vesper saves a smaller copy without file metadata. Older online wallpaper addresses remain in restored backups but display Dusk without contacting the host.
-
-Privacy blur visually hides link details until you hover or focus them. In the command palette, use the arrow keys to reveal the selected link. The browser still stores readable data. JSON backups include URLs, notes, settings, custom images and any older wallpaper address. Backups are unencrypted. Keep them private.
-
-**Settings → Backup and restore** exports the full workspace, previews a Vesper or LumiList backup, or resets to the starter collection. A restore replaces the current workspace after confirmation. Export a copy before replacing it or clearing browser data.
-
-## Verification
+Vesper builds a self-contained Manifest V3 extension package into `dist-extension/`:
 
 ```sh
-npx playwright install chromium
-npm run verify
+npm run build:extension
 ```
 
-`verify` runs lint, unit tests, strict TypeScript, a production build and Playwright against the built site. You can use an installed Chromium by setting `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable. For individual steps use `npm run lint`, `npm test`, `npm run typecheck`, `npm run build` or `npm run test:e2e`. Run `npm run format` to apply the project's Prettier settings.
+To load it locally in Chrome:
+1. Open `chrome://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and select the `dist-extension` folder.
+3. Click the Vesper icon in your toolbar (or press `Alt+Shift+V` on any website to save it).
 
-See the [rebuild blueprint](./VESPER_REVISION_SPEC.md) for the design decisions, migration rules and asset credits.
+Normal `Ctrl+T` new tabs stay untouched. You can configure auto-open on startup, tab pinning, or a custom web URL from the extension's **Options** page.
+
+---
+
+## Privacy and storage
+
+- **Local storage**: Workspaces are stored under `vesper_workspace_v3` in browser `localStorage` with automatic migration from older versions.
+- **Backups and reminders**: Export a dated JSON copy anytime from **Settings -> Backup & Sync**, or set an automatic reminder (every 7, 14, 30, or custom days). Backups are plain JSON; keep them private.
+- **Online site logos**: For sites that are not in the 130+ bundled icons or Chrome's local cache, Vesper can load favicons via Google/DuckDuckGo (`referrerPolicy="no-referrer"`). Turn off **Online site logos** in **Settings -> Appearance** for strict zero-network offline mode.
+- **Locked-down CSP**: `connect-src 'none'` on app pages, `frame-ancestors 'none'`, `object-src 'none'`, and no third-party scripts or analytics.
+
+---
+
+## Build, test, and deploy
+
+```sh
+# Full verification (lint, unit tests, typecheck, production build, Playwright E2E)
+npx playwright install chromium
+npm run verify
+
+# Individual checks
+npm run lint
+npm test
+npm run typecheck
+npm run build
+npm run test:e2e
+```
+
+For Vercel or any static host, build with `npm run build` and publish `dist/`. `vercel.json` is preconfigured with SPA rewrites and security headers.
+
+---
+
+<div align="center">
+
+If Vesper is useful to you, consider giving it a **Star** on [GitHub](https://github.com/OSK0020/vesper).
+
+</div>
