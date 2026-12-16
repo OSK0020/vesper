@@ -6,6 +6,7 @@
 
 **A fast, local-first bookmark workspace for your browser, Chrome extension, and phone.**
 
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20Extension-c4b2ff?style=flat-square&logo=googlechrome&logoColor=white&labelColor=141528)](https://chromewebstore.google.com/detail/oppfbagdkobdeinlbedmnfpncnofgadi)
 [![GitHub stars](https://img.shields.io/github/stars/OSK0020/vesper?style=flat-square&color=f5d777&labelColor=141528)](https://github.com/OSK0020/vesper/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-86e7c1?style=flat-square&labelColor=141528)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-81bafa?style=flat-square&labelColor=141528)](https://www.typescriptlang.org/)
@@ -70,18 +71,19 @@ On Windows PowerShell where `npm.ps1` is restricted, use `npm.cmd` and `npx.cmd`
 
 ## Chrome Extension
 
-Vesper builds a self-contained Manifest V3 extension package into `dist-extension/`:
+Install **Vesper · Bookmarks** in one click from the **[Chrome Web Store](https://chromewebstore.google.com/detail/oppfbagdkobdeinlbedmnfpncnofgadi)** (works on Chrome, Brave, Edge, Arc, Opera, and Vivaldi).
+
+Normal `Ctrl+T` new tabs stay untouched. Vesper opens once as a pinned tab, and you can save any page with `Alt+Shift+V`, the toolbar icon, or right-click. Configure auto-open, tab pinning, or a custom URL from the extension's **Options** page.
+
+### Build from source (developers)
 
 ```sh
 npm run build:extension
+# or package vesper-extension.zip for Chrome Web Store upload:
+npm run zip:extension
 ```
 
-To load it locally in Chrome:
-1. Open `chrome://extensions` and enable **Developer mode**.
-2. Click **Load unpacked** and select the `dist-extension` folder.
-3. Click the Vesper icon in your toolbar (or press `Alt+Shift+V` on any website to save it).
-
-Normal `Ctrl+T` new tabs stay untouched. You can configure auto-open on startup, tab pinning, or a custom web URL from the extension's **Options** page.
+To load locally: open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select `dist-extension/`.
 
 ---
 
