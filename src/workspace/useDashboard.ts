@@ -15,7 +15,7 @@ import {
   shouldShowWelcomeGuide,
   storageKey,
 } from './storage'
-import { sample } from './sample'
+import { blankWorkspace, sample } from './sample'
 import { pageResults } from './search'
 import { mergeWorkspaces, pageById } from './operations'
 
@@ -265,20 +265,27 @@ export function useDashboard() {
   const factoryReset = useCallback(() => {
     clearAllLocalData()
     void clearBrowserSync()
+    const fresh = blankWorkspace()
     const cleared = { past: [], future: [] }
     state.current = {
       ...state.current,
-      workspace: sample,
-      page: resolveVisiblePage(sample, state.current.isMobile),
-      preferences: sample.preferences,
+      workspace: fresh,
+      page: resolveVisiblePage(fresh, state.current.isMobile),
+      preferences: fresh.preferences,
       blocked: false,
       history: cleared,
     }
     setHistory(cleared)
     setBlocked(false)
     setWarning(undefined)
-    setLoaded({ workspace: sample })
-    setWelcome(true)
+    setLoaded({ workspace: fresh })
+    setWelcome(false)
+    try {
+      saveWorkspace(fresh)
+      markGuideSeen()
+    } catch {
+      // Ignore storage write errors in restricted browsing modes.
+    }
     search('')
     open(null)
     notify({ message: 'All local data erased' })

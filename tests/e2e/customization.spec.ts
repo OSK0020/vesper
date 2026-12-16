@@ -46,6 +46,7 @@ test('compact density, monospace font, display toggles and custom greeting persi
   await expect(page.locator('.greeting')).toBeVisible()
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'All', exact: true }).click()
   await page.getByRole('combobox', { name: 'Density', exact: true }).selectOption('compact')
   await page.getByRole('checkbox', { name: 'Monospace font', exact: true }).check()
   await page.getByRole('checkbox', { name: 'Show domains', exact: true }).uncheck()
@@ -141,6 +142,7 @@ test('mobile viewport stays focused on page 1 while preserving all pages in stor
   await page.setViewportSize({ width: 375, height: 812 })
   await expect(pagesNav).toHaveCount(0)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Behavior', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Mobile single-page mode', exact: true }).uncheck()
   await page.keyboard.press('Escape')
   await expect(pagesNav).toBeVisible()

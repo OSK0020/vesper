@@ -8,6 +8,7 @@ const combo = (page: Page, name: string) => page.getByRole('combobox', { name, e
 
 async function openSettings(page: Page, option: string) {
   await button(page, 'Settings').click()
+  await button(page.getByRole('dialog'), 'All').click()
   await button(page.getByRole('dialog'), option).click()
 }
 

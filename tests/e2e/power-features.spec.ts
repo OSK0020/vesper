@@ -69,6 +69,7 @@ test('browser HTML bookmarks export imports folders and embedded icons offline',
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Backup & Sync', exact: true }).click()
   await page.getByRole('button', { name: 'Backup and restore' }).click()
   await page.getByLabel('Import JSON file').setInputFiles({
     name: 'bookmarks.html',

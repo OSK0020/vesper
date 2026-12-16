@@ -455,7 +455,21 @@ export default function App() {
           </button>
         </div>
       )}
-      {!notice && !backupDue && chromeSyncDue && !panel && !tourActive && (
+      {!notice && !backupDue && welcome && !panel && !tourActive && (
+        <div className="notification" role="status">
+          <span className="success-icon">
+            <Compass size={15} strokeWidth={2.4} />
+          </span>
+          {t('firstTimeHere')}
+          <button type="button" onClick={() => open({ kind: 'guide' })}>
+            {t('quickGuide')}
+          </button>
+          <button className="tool" aria-label="Dismiss welcome" onClick={dismissWelcome}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {!notice && !backupDue && !welcome && chromeSyncDue && !panel && !tourActive && (
         <div className="notification" role="status">
           <span className="success-icon">
             <RefreshCw size={15} strokeWidth={2.4} />
@@ -469,20 +483,6 @@ export default function App() {
             aria-label="Dismiss Chrome sync reminder"
             onClick={() => setSyncDismissed(true)}
           >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-      {!notice && !backupDue && !chromeSyncDue && welcome && !panel && !tourActive && (
-        <div className="notification" role="status">
-          <span className="success-icon">
-            <Compass size={15} strokeWidth={2.4} />
-          </span>
-          {t('firstTimeHere')}
-          <button type="button" onClick={() => open({ kind: 'guide' })}>
-            {t('quickGuide')}
-          </button>
-          <button className="tool" aria-label="Dismiss welcome" onClick={dismissWelcome}>
             <X size={16} />
           </button>
         </div>

@@ -96,3 +96,29 @@ export const sample: Workspace = {
     },
   ],
 }
+
+export function blankWorkspace(): Workspace {
+  return {
+    activePageId: 'home',
+    preferences: { ...defaultPreferences },
+    pages: [{ id: 'home', name: 'Home', icon: 'home', boards: [] }],
+  }
+}
+
+export function isStarterSample(workspace: Workspace): boolean {
+  if (workspace.pages.length !== sample.pages.length) return false
+  for (let p = 0; p < sample.pages.length; p++) {
+    const a = workspace.pages[p]
+    const b = sample.pages[p]
+    if (!a || !b || a.id !== b.id || a.name !== b.name || a.boards.length !== b.boards.length) return false
+    for (let i = 0; i < b.boards.length; i++) {
+      const ba = a.boards[i]
+      const bb = b.boards[i]
+      if (!ba || !bb || ba.id !== bb.id || ba.links.length !== bb.links.length) return false
+      for (let j = 0; j < bb.links.length; j++) {
+        if (ba.links[j]?.url !== bb.links[j]?.url) return false
+      }
+    }
+  }
+  return true
+}

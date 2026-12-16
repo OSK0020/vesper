@@ -41,6 +41,7 @@ test('cancelling a reset or restore returns focus to its original action', async
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/')
   await button('Settings').press('Enter')
+  await button('Backup & Sync').press('Enter')
   await button('Backup and restore').press('Enter')
   await button('Reset workspace').press('Enter')
   await expect(button('Cancel')).toBeFocused()

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type RefObject } from 'react'
-import { ArrowUpRight, Command, Eye, EyeOff, Plus, Search, Settings, Share2, X } from 'lucide-react'
+import { ArrowUpRight, Command, Ellipsis, Eye, EyeOff, Plus, Search, Settings, Share2, X } from 'lucide-react'
 import { useT } from '../i18n'
 import { SymbolIcon } from '../ui/Icons'
 import type { Dashboard } from '../workspace/useDashboard'
@@ -22,16 +22,27 @@ export function Header({ dashboard }: { dashboard: Dashboard }) {
       {!mobileFocused && (
         <nav className="pages flex min-w-0 items-center overflow-x-auto" aria-label="Pages">
           {workspace.pages.map(p => (
-            <button
-              key={p.id}
-              type="button"
-              ref={p === page ? active : undefined}
-              onClick={() => selectPage(p.id)}
-              aria-current={p === page ? 'page' : undefined}
-            >
-              <SymbolIcon name={p.icon} size={16} />
-              <span className="truncate">{p.name}</span>
-            </button>
+            <div key={p.id} className="page-tab">
+              <button
+                type="button"
+                className="page-select"
+                ref={p === page ? active : undefined}
+                onClick={() => selectPage(p.id)}
+                aria-current={p === page ? 'page' : undefined}
+              >
+                <SymbolIcon name={p.icon} size={16} />
+                <span className="truncate">{p.name}</span>
+              </button>
+              <button
+                type="button"
+                className="tool page-edit"
+                aria-label={`Edit ${p.name} page`}
+                title={`Edit or delete ${p.name}`}
+                onClick={() => open({ kind: 'page', page: p })}
+              >
+                <Ellipsis size={13} />
+              </button>
+            </div>
           ))}
           <button
             type="button"

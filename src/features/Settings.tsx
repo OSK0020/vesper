@@ -321,7 +321,7 @@ export function Settings({
   const { workspace, preferences, open, close, update, commit, factoryReset, page } = dashboard
   const t = useT()
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<SettingsTab>('all')
+  const [tab, setTab] = useState<SettingsTab>('appearance')
   const [confirmReset, setConfirmReset] = useState(false)
   const [confirmFactoryReset, setConfirmFactoryReset] = useState(false)
   const [backupExportedBeforeErase, setBackupExportedBeforeErase] = useState(false)
@@ -621,14 +621,19 @@ export function Settings({
               onChange={language => update({ language })}
             />
           )}
-          {showWallpaper && <Wallpaper preferences={preferences} update={update} />}
+          {showWallpaper && !preferences.superDark && <Wallpaper preferences={preferences} update={update} />}
           {showSuperDark && (
-            <SettingToggle
-              label={t('superDark')}
-              description={t('superDarkDesc')}
-              checked={preferences.superDark}
-              onChange={superDark => update({ superDark })}
-            />
+            <div className="space-y-2">
+              <SettingToggle
+                label={t('superDark')}
+                description={t('superDarkDesc')}
+                checked={preferences.superDark}
+                onChange={superDark => update({ superDark })}
+              />
+              {preferences.superDark && (
+                <small>Wallpaper, blur, and glass card styles are hidden while Super Dark is active.</small>
+              )}
+            </div>
           )}
           {showOnlineLogos && (
             <SettingToggle
@@ -686,27 +691,31 @@ export function Settings({
             </div>
           )}
           {showCardsClock && (
-            <div className="appearance-options grid grid-cols-3 gap-2">
-              <AppearanceSelect
-                label="Cards"
-                value={preferences.glassMode}
-                options={[
-                  ['crystal', 'Crystal'],
-                  ['frosted', 'Frosted'],
-                  ['solid', 'Solid'],
-                ]}
-                onChange={glassMode => update({ glassMode })}
-              />
-              <AppearanceSelect
-                label="Brightness"
-                value={preferences.brightnessMode}
-                options={[
-                  ['dim', 'Dim'],
-                  ['normal', 'Normal'],
-                  ['luminous', 'Bright'],
-                ]}
-                onChange={brightnessMode => update({ brightnessMode })}
-              />
+            <div className={preferences.superDark ? 'appearance-options grid grid-cols-1 gap-2' : 'appearance-options grid grid-cols-3 gap-2'}>
+              {!preferences.superDark && (
+                <>
+                  <AppearanceSelect
+                    label="Cards"
+                    value={preferences.glassMode}
+                    options={[
+                      ['crystal', 'Crystal'],
+                      ['frosted', 'Frosted'],
+                      ['solid', 'Solid'],
+                    ]}
+                    onChange={glassMode => update({ glassMode })}
+                  />
+                  <AppearanceSelect
+                    label="Brightness"
+                    value={preferences.brightnessMode}
+                    options={[
+                      ['dim', 'Dim'],
+                      ['normal', 'Normal'],
+                      ['luminous', 'Bright'],
+                    ]}
+                    onChange={brightnessMode => update({ brightnessMode })}
+                  />
+                </>
+              )}
               <AppearanceSelect
                 label="Clock"
                 value={preferences.clock}

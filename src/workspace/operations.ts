@@ -1,5 +1,6 @@
 import { accentAt, domain, isBoardColor, isEmbeddedLogo, isColumn, normalizeUrl, uid } from './model.ts'
 import type { Board, Bookmark, Page, Workspace } from './model.ts'
+import { isStarterSample } from './sample.ts'
 
 type NamedInput = { id?: string; name: string; icon: string }
 type BoardInput = NamedInput & Pick<Board, 'column' | 'color'> & { pageId: string }
@@ -251,6 +252,36 @@ export interface MergeSummary {
 
 // Merge an imported or synced workspace into the current workspace without creating duplicate URLs.
 export function mergeWorkspaces(current: Workspace, incoming: Workspace): MergeSummary {
+  // On a brand-new untouched starter workspace, first import replaces the sample boards cleanly.
+  const incomingLinksTotal = incoming.pages.reduce(
+    (sum, p) => sum + p.boards.reduce((count, b) => count + b.links.length, 0),
+    0,
+  )
+  if (incomingLinksTotal > 0 && isStarterSample(current)) {
+    const cleanPages: Page[] = incoming.pages.map(page => ({
+      ...page,
+      id: uid(),
+      boards: page.boards.map((board, index) => ({
+        ...board,
+        id: uid(),
+        color: isBoardColor(board.color) ? board.color : accentAt(index),
+        links: board.links.map(link => ({ ...link, id: uid() })),
+      })),
+    }))
+    const addedBoards = cleanPages.reduce((sum, p) => sum + p.boards.length, 0)
+    return {
+      workspace: {
+        activePageId: cleanPages[0]?.id ?? current.activePageId,
+        preferences: current.preferences,
+        pages: cleanPages,
+      },
+      addedPages: cleanPages.length,
+      addedBoards,
+      addedLinks: incomingLinksTotal,
+      skippedDuplicates: 0,
+    }
+  }
+
   const usedIds = new Set<string>()
   for (const page of current.pages) {
     usedIds.add(page.id)

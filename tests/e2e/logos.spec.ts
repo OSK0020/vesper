@@ -38,6 +38,7 @@ test('imported logos work offline in boards, private search and the link editor'
   }))
   await page.goto('/')
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Backup & Sync', exact: true }).click()
   await page.getByRole('button', { name: 'Backup and restore' }).click()
   await page.getByLabel('Import JSON file').setInputFiles({
     name: 'links.json',
@@ -187,6 +188,7 @@ test('previously enabled lookups and imported icon addresses cannot trigger requ
   }
   await page.goto('/')
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Backup & Sync', exact: true }).click()
   await page.getByRole('button', { name: 'Backup and restore' }).click()
   await page.getByLabel('Import JSON file').setInputFiles({
     name: 'example.json',

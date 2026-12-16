@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Vesper · Quick Save",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Keep Vesper open as a single pinned tab and save any page or link with local favicon capture.",
   "icons": {
     "16": "icons/icon-16.png",

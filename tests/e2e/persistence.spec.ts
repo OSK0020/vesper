@@ -73,6 +73,7 @@ test('an older backup with an online wallpaper stays local during restore and re
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Backup & Sync', exact: true }).click()
   await page.getByRole('button', { name: 'Backup and restore' }).click()
   await page.getByLabel('Import JSON file').setInputFiles({
     name: 'old-backup.json',
